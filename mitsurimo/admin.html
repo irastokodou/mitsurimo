@@ -1,0 +1,2641 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理画面 - 見積もりシミュレーター</title>
+    <link rel="stylesheet" href="./admin.css">
+    <style>
+        #adminSaveStatus {
+            position: fixed;
+            inset-block-start: 0;
+            inset-inline: 0;
+            z-index: 1000;
+            background: #f0fdf4;
+            color: #166534;
+            text-align: center;
+            font-size: 12px;
+            padding-block: 4px;
+        }
+        #adminSaveStatus[data-failed="true"] {
+            background: #fff7ed;
+            color: #9a3412;
+        }
+        #saveCurrentFile {
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 999px;
+            border: 1px solid #9a3412;
+            padding: 3px 10px;
+            margin-inline-start: 8px;
+            background: #fff;
+            color: #9a3412;
+        }
+        #saveCurrentFile:hover {
+            background: #9a3412;
+            color: #fff;
+        }
+        #previewHelp {
+            font-size: 12px;
+            color: #475569;
+        }
+        .s4-lp-fields {
+            display: flex;
+            flex-wrap: wrap;
+            grid-column: 1 / -1;
+        }
+        .s4-lp-fields label {
+            display: flex;
+            align-items: center;
+            margin-inline-end: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--s600);
+        }
+        .s4-lp-fields .ir-price-wrap {
+            margin-inline-start: 8px;
+        }
+    </style>
+</head>
+<body>
+<div id="adminSaveStatus" role="status" hidden>
+    <span id="adminSaveMessage"></span>
+    <button type="button" id="saveCurrentFile" hidden>今の設定をファイルに保存</button>
+</div>
+
+<div class="wrap">
+
+    <!-- ヘッダー -->
+    <header class="adm-header">
+        <div class="adm-header__badge">ADMIN</div>
+        <h1 class="adm-header__title">設定管理画面</h1>
+        <p class="adm-header__sub">
+            編集内容はこのブラウザに自動保存されます。ツール本体へ反映するには「コードをコピー」して settings.js に貼り付けて保存してください。<br>
+            「テンプレートを選択」で見積もりの種類を切り替えられます。
+        </p>
+        <div class="adm-header__tpl" id="tplBadge" style="display:none">
+            <span class="adm-header__tpl-label">現在のテンプレート：</span>
+            <span class="adm-header__tpl-name" id="tplBadgeName"></span>
+        </div>
+    </header>
+
+
+    <!-- タブ -->
+    <div class="tabs">
+        <button class="tab-btn on" data-tab="tab-basic">① 会社情報・基本設定</button>
+        <button class="tab-btn" data-tab="tab-items" id="tabItemsBtn">② 項目・金額</button>
+        <button class="tab-btn" data-tab="tab-free">③ フリーStep</button>
+    </div>
+
+    <!-- ════════════════════════════════
+         タブ① 会社情報・基本設定
+    ════════════════════════════════ -->
+    <div class="tab-panel on" id="tab-basic">
+
+        <!-- ロゴ -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">ロゴ画像</div>
+                        <div class="card__desc">PDF見積書のフッターに表示。未設定の場合は社名テキストが代わりに表示されます。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body">
+                <div id="logoZone" class="logo-zone" onclick="document.getElementById('logoFile').click()">
+                    <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    <div class="logo-zone__text">クリックまたはドラッグ＆ドロップで画像を選択</div>
+                    <div class="logo-zone__sub">PNG / JPEG / SVG / GIF / WebP・2MB以内・推奨サイズ：横300px以上</div>
+                </div>
+                <div id="logoPrev" class="logo-prev hidden">
+                    <img id="logoPrevImg" src="" alt="ロゴプレビュー">
+                    <div class="logo-prev__info">
+                        <div class="logo-prev__name" id="logoName">—</div>
+                        <div class="logo-prev__size" id="logoSize">—</div>
+                        <div class="logo-prev__msg">ロゴも自動保存・名前つき保存・バックアップの対象です。</div>
+                    </div>
+                    <button class="btn-rm-logo" id="btnRmLogo">削除</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 会社情報 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">会社・担当者情報</div>
+                        <div class="card__desc">コピーテキスト・PDF見積書のフッターに反映されます。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="grid2">
+                    <div class="fg"><label class="fl">社名・ブランド名<span class="req">*</span></label><input type="text" class="fi" id="f-companyName" placeholder="株式会社〇〇"></div>
+                    <div class="fg"><label class="fl">担当者名<span class="opt">（任意）</span></label><input type="text" class="fi" id="f-personName" placeholder="山田 太郎"></div>
+                </div>
+                <div class="fg"><label class="fl">担当部署<span class="opt">（任意）</span></label><input type="text" class="fi" id="f-department" placeholder="営業部"></div>
+                <div class="fg"><label class="fl">郵便番号<span class="opt">（任意）</span></label><input type="text" class="fi" id="f-postalCode" placeholder="〒123-4567"></div>
+                <div class="fg"><label class="fl">住所<span class="opt">（任意）</span></label><input type="text" class="fi" id="f-address" placeholder="東京都渋谷区〇〇町1-2-3"></div>
+                <div class="grid2">
+                    <div class="fg"><label class="fl">電話番号<span class="opt">（任意）</span></label><input type="tel" class="fi" id="f-tel" placeholder="03-1234-5678"></div>
+                    <div class="fg"><label class="fl">FAX番号<span class="opt">（任意）</span></label><input type="tel" class="fi" id="f-fax" placeholder="03-1234-5679"></div>
+                </div>
+                <div class="grid2">
+                    <div class="fg"><label class="fl">メールアドレス<span class="opt">（任意）</span></label><input type="email" class="fi" id="f-email" placeholder="info@example.com"></div>
+                    <div class="fg"><label class="fl">WebサイトURL<span class="opt">（任意）</span></label><input type="url" class="fi" id="f-url" placeholder="https://example.com/"></div>
+                </div>
+                <div class="fg">
+                    <label class="fl">問い合わせページURL<span class="req">*</span></label>
+                    <input type="url" class="fi" id="f-contactUrl" placeholder="https://example.com/contact/">
+                    <p class="fh">「この内容で相談する」ボタンのリンク先です。</p>
+                </div>
+                <hr class="divider">
+                <div class="fg-label-row">
+                    <label class="fl">SNS リンク<span class="opt">（任意）</span></label>
+                    <button class="btn-add" id="btnAddSns">＋ 追加</button>
+                </div>
+                <div id="snsEditor"></div>
+            </div>
+        </div>
+
+        <!-- ツール設定 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">ツール設定</div>
+                        <div class="card__desc">タイトル・PDF見積書の文言を変更できます。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="grid2">
+                    <div class="fg"><label class="fl">ツールタイトル</label><input type="text" class="fi" id="f-toolTitle" placeholder="見積もりシミュレーター"></div>
+                    <div class="fg"><label class="fl">ツールサブタイトル</label><input type="text" class="fi" id="f-toolSubtitle" placeholder="選択するだけで概算金額を即座に算出。"></div>
+                </div>
+                <div class="fg"><label class="fl">PDF見積書タイトル</label><input type="text" class="fi" id="f-pdfTitle" placeholder="概算お見積書"></div>
+                <div class="fg">
+                    <label class="fl">PDF注記</label>
+                    <textarea class="ft" id="f-pdfNote" rows="3" placeholder="・本お見積りはシミュレーターによる概算です…"></textarea>
+                    <p class="fh">PDF見積書の下部に表示される注意書きです。</p>
+                </div>
+                <div class="fg">
+                    <label class="fl">結果ページ 注意書き</label>
+                    <textarea class="ft" id="f-disclaimer" rows="2" placeholder="※ 本ツールの見積もりは概算です。実際の金額はヒアリング内容・要件定義により変動します。正式なお見積もりはお問い合わせください。"></textarea>
+                    <p class="fh">見積もり結果ページ下部に表示される注意書きです。</p>
+                </div>
+                <div class="fg">
+                    <label class="fl">ディレクション費</label>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select class="fi" id="f-directionFeeType" style="width:auto; flex-shrink:0;">
+                            <option value="percent">%設定（制作費に対して）</option>
+                            <option value="fixed">固定金額（円）</option>
+                            <option value="none">設定しない</option>
+                        </select>
+                        <input type="number" class="fi" id="f-directionFeeValue" min="0" step="1" style="width:100px; flex-shrink:0;">
+                        <span id="direction-fee-unit" style="white-space:nowrap;">%</span>
+                    </div>
+                    <p class="fh">制作費小計に対する進行管理費用です。「設定しない」を選ぶとディレクション費は表示されません。</p>
+                </div>
+                <div class="fg">
+                    <label class="fl">消費税率</label>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="number" class="fi" id="f-taxRate" min="0" max="100" step="0.1" style="width:100px;">
+                        <span style="white-space:nowrap;">%</span>
+                    </div>
+                    <p class="fh">0 を設定すると非課税（税額なし）になります。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- カラー設定 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">カラー設定</div>
+                        <div class="card__desc">ツール全体・PDF出力の配色を変更できます。</div>
+                    </div>
+                </div>
+                <button class="btn-color-reset" id="btnColorReset" title="デフォルトカラーに戻す">↺ デフォルトに戻す</button>
+            </div>
+            <div class="card__body">
+                <div class="color-grid" id="colorGrid"></div>
+            </div>
+        </div>
+
+    </div><!-- /tab-basic -->
+
+    <!-- ════════════════════════════════
+         タブ③ フリーStep
+    ════════════════════════════════ -->
+    <div class="tab-panel" id="tab-free">
+
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title" id="freeStepTabTitle">フリーStep</div>
+                        <div class="card__desc" id="freeStepTabDesc">チェックボックス型で複数選択・価格加算方式です。</div>
+                    </div>
+                </div>
+                <button class="btn-add" id="btnAddFreeStep">＋ Step追加</button>
+            </div>
+            <div class="card__body" id="freeStepEditor">
+                <div class="free-step-empty" id="freeStepEmpty">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <p>フリーStepはまだありません。「＋ Step追加」で追加してください。</p>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /tab-free -->
+
+    <!-- ════════════════════════════════
+         タブ② 項目・金額（Web制作版のみ）
+    ════════════════════════════════ -->
+    <div class="tab-panel" id="tab-items">
+
+        <!-- 価格定数 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">LP / 通常サイト 価格定数</div>
+                        <div class="card__desc">トップページ・追加セクションの基本価格です。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="price-const-grid">
+                    <div class="pc-item"><label>LPトップページ価格</label><div class="pc-wrap"><span class="yen">¥</span><input type="number" id="f-s2TopLp" min="0" step="1000"></div></div>
+                    <div class="pc-item"><label>通常トップページ価格</label><div class="pc-wrap"><span class="yen">¥</span><input type="number" id="f-s2TopStd" min="0" step="1000"></div></div>
+                    <div class="pc-item"><label>LP追加セクション単価</label><div class="pc-wrap"><span class="yen">¥</span><input type="number" id="f-lpSec" min="0" step="1000"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP1 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">STEP1：サイトタイプ</div>
+                        <div class="card__desc">項目名とサブテキストを編集できます。</div>
+                    </div>
+                </div>
+                <button class="btn-add" id="btnAddS1">＋ 追加</button>
+            </div>
+            <div class="card__body" id="s1Editor"></div>
+        </div>
+
+        <!-- STEP2 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">STEP2：ページ構成</div>
+                        <div class="card__desc">カテゴリごとに項目名・金額を編集できます。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body" id="s2Editor"></div>
+        </div>
+
+        <!-- STEP3 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">STEP3：機能・演出</div>
+                        <div class="card__desc">項目名と価格を編集できます。</div>
+                    </div>
+                </div>
+                <button class="btn-add" id="btnAddS3">＋ 追加</button>
+            </div>
+            <div class="card__body" id="s3Editor"></div>
+        </div>
+
+        <!-- STEP4 -->
+        <div class="card">
+            <div class="card__head">
+                <div class="card__head-left">
+                    <div class="card__icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                    </div>
+                    <div>
+                        <div class="card__title">STEP4：システム・設定</div>
+                        <div class="card__desc">項目名と価格を編集できます。</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card__body" id="s4Editor"></div>
+        </div>
+
+    </div><!-- /tab-items -->
+
+    <p id="previewHelp">「ツールを確認」は一時的な表示です。再読み込みすると settings.js の内容に戻ります。</p>
+    <!-- 保存エリア -->
+    <div class="save-area">
+        <div class="save-area__title" id="saveAreaTitle" role="button" tabindex="0">設定を保存する<svg class="save-area__arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        <div class="save-body">
+        <div class="save-area__desc">「ユーザー設定を保存」で名前をつけて登録し、ロゴを含むバックアップをダウンロードします。</div>
+        <div class="save-btns">
+            <button class="btn-dl" id="btnDl">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                ユーザー設定を保存
+            </button>
+            <button class="btn-settings-load" id="btnUserSelect">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                ユーザー設定を選択
+            </button>
+            <button class="btn-settings-load" id="btnSettingsLoad">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                ユーザー設定を読込
+            </button>
+            <input type="file" id="settingsLoadFile" accept=".json" style="display:none">
+            <button class="btn-proj-load" id="btnProjLoad">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                テンプレートを選択
+            </button>
+            <button class="btn-cp" id="btnCp">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                コードをコピー
+            </button>
+            <button class="btn-pv" id="btnPreview">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                ツールを確認
+            </button>
+            <button class="btn-admin-reset" id="btnAdminReset" title="管理画面の保存データ（ブラウザキャッシュ）を消去してsettings.jsの初期値に戻します">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                キャッシュをリセット
+            </button>
+        </div>
+        <div class="save-guide">
+            <div class="save-guide__title">保存・読込の手順</div>
+            <ol>
+                <li>編集内容はこのブラウザに自動保存され、管理画面を開き直すと戻ります。</li>
+                <li>「ユーザー設定を保存」で名前をつけて登録し、バックアップを手元に保管してください。</li>
+                <li>登録済みの設定は「ユーザー設定を選択」で読み込みます。別のブラウザやPCでは「ユーザー設定を読込」でバックアップを取り込んでから選択してください。</li>
+                <li>「テンプレートを選択」で見積もりの種類を切り替えられます。</li>
+                <li>「ツールを確認」は今の設定による一時的な表示です。再読み込みすると settings.js の内容に戻ります。</li>
+                <li>ツール本体は settings.js の内容で動きます。「コードをコピー」して settings.js に貼り付けて保存してください。サイトに置いている場合は settings.js をアップロードし直してください。</li>
+            </ol>
+        </div>
+        </div><!-- /save-body -->
+    </div>
+
+</div><!-- /wrap -->
+
+<!-- ユーザー設定 保存名モーダル -->
+<div class="usave-modal-overlay" id="usaveModal">
+    <div class="usave-modal">
+        <div class="usave-modal__title">ユーザー設定を保存</div>
+        <div class="usave-modal__sub">ロゴを含む設定をこのブラウザに名前つきで登録し、登録済みの全設定をバックアップとしてダウンロードします。</div>
+        <div class="fg" style="margin-bottom:0">
+            <label class="fl">表示名<span class="req">*</span></label>
+            <input type="text" class="fi" id="usaveDisplayName" placeholder="〇〇株式会社">
+        </div>
+        <div class="usave-modal__btns">
+            <button class="usave-cancel" id="usaveCancelBtn">キャンセル</button>
+            <button class="usave-confirm" id="usaveConfirmBtn">保存してダウンロード</button>
+        </div>
+    </div>
+</div>
+
+<!-- ユーザー設定 選択モーダル -->
+<div class="tpl-modal-overlay" id="userSelectModal" onclick="handleUserSelectOverlayClick(event)">
+    <div class="tpl-modal">
+        <div class="tpl-modal__header">
+            <div>
+                <div class="tpl-modal__title">ユーザー設定を選択</div>
+                <div class="tpl-modal__sub">保存済みの設定とロゴを管理画面に反映します。ロゴを含まない旧設定では今のロゴを保ちます。</div>
+            </div>
+            <button class="tpl-modal__close" onclick="closeUserSelectModal()">✕</button>
+        </div>
+        <div class="tpl-grid-wrap">
+            <div class="usr-grid" id="userSelectGrid"></div>
+        </div>
+    </div>
+</div>
+
+<!-- テンプレートモーダル -->
+<div class="tpl-modal-overlay" id="tplModal" onclick="handleTplOverlayClick(event)">
+    <div class="tpl-modal">
+        <div class="tpl-modal__header">
+            <div>
+                <div class="tpl-modal__title">テンプレートを選択</div>
+                <div class="tpl-modal__sub">業種・用途に合わせた見積もり項目を読み込みます。現在のStep設定が上書きされます。</div>
+            </div>
+            <button class="tpl-modal__close" onclick="closeTplModal()">✕</button>
+        </div>
+        <div class="tpl-tabs" id="tplModalTabs"></div>
+        <div class="tpl-grid-wrap">
+            <div class="tpl-grid" id="tplModalGrid"></div>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="./core.js"></script>
+<script src="./settings.js"></script>
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════
+   DEFAULT_SETTINGS
+═══════════════════════════════════════════════════════════ */
+{
+    const DEFAULT_SETTINGS = {
+        companyName:        '',
+        personName:         '',
+        email:              '',
+        url:                '',
+        department:         '',
+        postalCode:         '',
+        address:            '',
+        tel:                '',
+        fax:                '',
+        contactUrl:         '',
+        sns:                [],
+        logoBase64:         '',
+        pdfTitle:           '概算お見積書',
+        pdfNote:            '',
+        disclaimer:         '※ 本ツールの見積もりは概算です。実際の金額はヒアリング内容・要件定義により変動します。正式なお見積もりはお問い合わせください。',
+        toolTitle:          '見積もりシミュレーター',
+        toolSubtitle:       '選択するだけで概算金額を即座に算出。',
+        storageKey:         'estimate_v1',
+        templateType:       'flex',
+        templateName:       '',
+        directionFeeType:   'percent',
+        directionFeeValue:  10,
+        taxRate:            10,
+        colorPrimary:       '#6366f1',
+        colorSecondary:     '#8b5cf6',
+        colorBg:            '#f8f8fc',
+        colorAccentBg:      '#eef2ff',
+        colorAccentBorder:  '#a5b4fc',
+        colorWarningBg:     '#fffbeb',
+        colorWarningText:   '#92400e',
+        colorWarningBorder: '#fcd34d',
+        colorPanelHeadBg:   '#6366f1',
+        colorPanelHeadText: '#ffffff',
+        colorCardSubText:   '#6b7280',
+    };
+    Object.keys(DEFAULT_SETTINGS).forEach(key => {
+        if (SETTINGS[key] === undefined) SETTINGS[key] = DEFAULT_SETTINGS[key];
+    });
+}
+if (typeof S2_TOP_PRICE_LP   === 'undefined') window.S2_TOP_PRICE_LP   = 70000;
+if (typeof S2_TOP_PRICE_STD  === 'undefined') window.S2_TOP_PRICE_STD  = 65000;
+if (typeof LP_SECTION_PRICE  === 'undefined') window.LP_SECTION_PRICE  = 15000;
+if (typeof STEP1_ITEMS       === 'undefined') window.STEP1_ITEMS       = [];
+if (typeof STEP2_CATS        === 'undefined') window.STEP2_CATS        = [];
+if (typeof STEP3_ITEMS       === 'undefined') window.STEP3_ITEMS       = [];
+if (typeof STEP4_VAR         === 'undefined') window.STEP4_VAR         = [];
+if (typeof STEP4_FIX         === 'undefined') window.STEP4_FIX         = [];
+if (typeof FREE_STEPS        === 'undefined') window.FREE_STEPS        = [];
+
+/* ═══════════════════════════════════════════════════════════
+   状態
+═══════════════════════════════════════════════════════════ */
+function normalizeSns(s) {
+    if (Array.isArray(s.sns)) return deepCopy(s.sns);
+    const arr = [];
+    if (s.sns1Label) arr.push({ label: s.sns1Label, url: s.sns1Url || '' });
+    if (s.sns2Label) arr.push({ label: s.sns2Label, url: s.sns2Url || '' });
+    return arr.length > 0 ? arr : [{ label: 'Twitter', url: '' }, { label: 'Instagram', url: '' }];
+}
+
+const COLOR_DEFAULTS = {
+    colorPrimary:       '#3EB2D2',
+    colorSecondary:     '#255797',
+    colorBg:            '#dddddd',
+    colorAccentBg:      '#eef7fc',
+    colorAccentBorder:  '#bae6fd',
+    colorWarningBg:     '#fffbeb',
+    colorWarningText:   '#b45309',
+    colorWarningBorder: '#fde68a',
+    colorPanelHeadBg:   '#f8fafc',
+    colorPanelHeadText: '#475569',
+    colorCardSubText:   '#94a3b8',
+};
+
+let cfg = {
+    settings:   Object.assign({}, SETTINGS),
+    s2TopLp:    S2_TOP_PRICE_LP,
+    s2TopStd:   S2_TOP_PRICE_STD,
+    lpSecPrice: LP_SECTION_PRICE,
+    step1:      deepCopy(STEP1_ITEMS),
+    step2:      deepCopy(STEP2_CATS),
+    step3:      deepCopy(STEP3_ITEMS),
+    step4var:   deepCopy(STEP4_VAR),
+    step4fix:   deepCopy(STEP4_FIX),
+    freeSteps:  deepCopy(FREE_STEPS || []),
+    sns:        normalizeSns(SETTINGS),
+    logoBase64: SETTINGS.logoBase64 || '',
+};
+
+/* ═══════════════════════════════════════════════════════════
+   タブ
+═══════════════════════════════════════════════════════════ */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('on'));
+        btn.classList.add('on');
+        document.getElementById(btn.dataset.tab).classList.add('on');
+    });
+});
+
+/* ═══════════════════════════════════════════════════════════
+   テンプレートタイプ UI 切替
+   （flex モードは ② 項目・金額 タブを非表示）
+═══════════════════════════════════════════════════════════ */
+function updateTemplateTypeUI() {
+    const isWeb = cfg.settings.templateType === 'web';
+    const tabItemsBtn = document.getElementById('tabItemsBtn');
+    if (tabItemsBtn) {
+        tabItemsBtn.style.display = isWeb ? '' : 'none';
+        // flex モードで ② タブがアクティブなら ① に戻す
+        if (!isWeb && tabItemsBtn.classList.contains('on')) {
+            tabItemsBtn.classList.remove('on');
+            document.getElementById('tab-items').classList.remove('on');
+            document.querySelector('[data-tab="tab-basic"]').classList.add('on');
+            document.getElementById('tab-basic').classList.add('on');
+        }
+    }
+
+    // フリーStep タブの説明テキスト更新
+    const freeTitle = document.getElementById('freeStepTabTitle');
+    const freeDesc  = document.getElementById('freeStepTabDesc');
+    if (freeTitle) freeTitle.textContent = isWeb
+        ? 'フリーStep（Step 5以降）'
+        : 'フリーStep（Step 1以降）';
+    if (freeDesc) freeDesc.textContent = isWeb
+        ? 'Step1〜4の固定ステップに続けて、自由なオプションステップを追加できます。チェックボックス型で複数選択・価格加算方式です。'
+        : '自由なオプションステップを追加できます。チェックボックス型で複数選択・価格加算方式です。';
+
+    // フリーStepエディターの番号も再描画
+    buildFreeStepEditor();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   テンプレート適用
+═══════════════════════════════════════════════════════════ */
+function updateTemplateBadge() {
+    const badge = document.getElementById('tplBadge');
+    const name  = document.getElementById('tplBadgeName');
+    const n = cfg.settings.templateName || '';
+    if (!badge || !name) return;
+    if (n) {
+        name.textContent = n;
+        badge.style.display = '';
+    } else {
+        badge.style.display = 'none';
+    }
+}
+
+function applyTemplate(tmpl) {
+    cfg.settings.templateType = tmpl.type || 'flex';
+    cfg.settings.templateName = tmpl.name || '';
+    cfg.freeSteps = deepCopy(tmpl.freeSteps || []);
+
+    if (tmpl.type === 'web') {
+        if (tmpl.s2TopLp    !== undefined) cfg.s2TopLp    = tmpl.s2TopLp;
+        if (tmpl.s2TopStd   !== undefined) cfg.s2TopStd   = tmpl.s2TopStd;
+        if (tmpl.lpSecPrice !== undefined) cfg.lpSecPrice = tmpl.lpSecPrice;
+        if (Array.isArray(tmpl.step1))    cfg.step1    = deepCopy(tmpl.step1);
+        if (Array.isArray(tmpl.step2))    cfg.step2    = deepCopy(tmpl.step2);
+        if (Array.isArray(tmpl.step3))    cfg.step3    = deepCopy(tmpl.step3);
+        if (Array.isArray(tmpl.step4var)) cfg.step4var = deepCopy(tmpl.step4var);
+        if (Array.isArray(tmpl.step4fix)) cfg.step4fix = deepCopy(tmpl.step4fix);
+    }
+    normalizeStep4LpPrices();
+    updateTemplateBadge();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   カラー設定パネル
+═══════════════════════════════════════════════════════════ */
+const COLOR_DEFS = [
+    { key: 'colorPrimary',       label: 'メインカラー',             hint: 'ボタン・バッジ・グラデーション開始色' },
+    { key: 'colorSecondary',     label: 'サブカラー',               hint: 'グラデーション終了色・強調テキスト' },
+    { key: 'colorBg',            label: 'ページ背景色',             hint: 'ツール全体の背景' },
+    { key: 'colorAccentBg',      label: '選択済み背景色',           hint: '選択したカードの背景' },
+    { key: 'colorAccentBorder',  label: '選択済みボーダー色',       hint: '選択したカードの枠線' },
+    { key: 'colorWarningBg',     label: '注意書き背景色',           hint: '「1ページ固定」「注意書き」の背景' },
+    { key: 'colorWarningText',   label: '注意書きテキスト色',       hint: '注意書きの文字色' },
+    { key: 'colorWarningBorder', label: '注意書きボーダー色',       hint: '注意書きの枠線色' },
+    { key: 'colorPanelHeadBg',   label: '見出しエリア背景色',       hint: '「Step●」見出し部分の背景' },
+    { key: 'colorPanelHeadText', label: '見出しエリアテキスト色',   hint: '「Step●」ステップ名の文字色' },
+    { key: 'colorCardSubText',   label: '選択肢補足テキスト色',     hint: '選択肢カード内の補足説明の文字色' },
+];
+
+const ADMIN_COLOR_MAP = {
+    colorPrimary:       '--primary',
+    colorSecondary:     '--secondary',
+    colorBg:            '--bg',
+    colorAccentBg:      '--accent-bg',
+    colorAccentBorder:  '--accent-border',
+    colorWarningBg:     '--amber50',
+    colorWarningText:   '--amber700',
+    colorWarningBorder: '--amber200',
+    colorPanelHeadBg:   '--panel-head-bg',
+    colorPanelHeadText: '--panel-head-text',
+    colorCardSubText:   '--card-sub-text',
+};
+
+function hexToRgbStr(hex) {
+    const h = hex.replace('#', '');
+    if (h.length !== 6) return null;
+    const r = parseInt(h.slice(0,2), 16);
+    const g = parseInt(h.slice(2,4), 16);
+    const b = parseInt(h.slice(4,6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
+    return `${r}, ${g}, ${b}`;
+}
+
+function applyAdminColor(key, val) {
+    const cssVar = ADMIN_COLOR_MAP[key];
+    if (!cssVar) return;
+    document.documentElement.style.setProperty(cssVar, val);
+    if (key === 'colorPrimary') {
+        const rgb = hexToRgbStr(val);
+        if (rgb) document.documentElement.style.setProperty('--primary-rgb', rgb);
+    }
+    if (key === 'colorSecondary') {
+        const rgb = hexToRgbStr(val);
+        if (rgb) document.documentElement.style.setProperty('--secondary-rgb', rgb);
+    }
+}
+
+function buildColorGrid() {
+    const grid = document.getElementById('colorGrid');
+    grid.innerHTML = '';
+    COLOR_DEFS.forEach(def => {
+        const val = cfg.settings[def.key] || '#000000';
+        const item = document.createElement('div');
+        item.className = 'color-item';
+
+        const lbl = document.createElement('label');
+        lbl.textContent = def.label;
+
+        const row = document.createElement('div');
+        row.className = 'color-row';
+
+        const picker = document.createElement('input');
+        picker.type = 'color';
+        picker.value = val;
+
+        const textIn = document.createElement('input');
+        textIn.type = 'text';
+        textIn.value = val;
+        textIn.maxLength = 7;
+        textIn.placeholder = '#000000';
+
+        const preview = document.createElement('div');
+        preview.className = 'color-preview';
+        preview.style.background = val;
+
+        const sync = (v) => {
+            cfg.settings[def.key] = v;
+            picker.value  = v;
+            textIn.value  = v;
+            preview.style.background = v;
+            applyAdminColor(def.key, v);
+        };
+
+        picker.addEventListener('input',  () => { sync(picker.value); saveAdminState(); });
+        textIn.addEventListener('input',  () => {
+            const v = textIn.value.trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(v)) { sync(v); saveAdminState(); }
+            else {
+                preview.style.background = v;
+                cfg.settings[def.key] = v;
+                applyAdminColor(def.key, v);
+                saveAdminState();
+            }
+        });
+
+        const hint = document.createElement('div');
+        hint.className = 'fh';
+        hint.textContent = def.hint;
+
+        row.append(picker, textIn, preview);
+        item.append(lbl, row, hint);
+        grid.appendChild(item);
+    });
+}
+
+document.getElementById('btnColorReset').addEventListener('click', () => {
+    Object.assign(cfg.settings, COLOR_DEFAULTS);
+    buildColorGrid();
+    Object.entries(ADMIN_COLOR_MAP).forEach(([key]) => {
+        applyAdminColor(key, COLOR_DEFAULTS[key]);
+    });
+    saveAdminState();
+    toast('カラーをデフォルトに戻しました。', 'info');
+});
+
+/* ═══════════════════════════════════════════════════════════
+   管理画面 localStorage 永続化
+═══════════════════════════════════════════════════════════ */
+const ADMIN_STORAGE_KEY = (SETTINGS.storageKey || 'estimate_v1') + '_adminCfg';
+
+let adminSaveFailed = false;
+let namedSaveFailed = false;
+let lastAdminSaveTime = '';
+function syncAdminSaveStatusSpacing() {
+    const status = document.getElementById('adminSaveStatus');
+    const wrap = document.querySelector('.wrap');
+    wrap.style.removeProperty('padding-block-start');
+    if (status.hidden || status.dataset.failed !== 'true') return;
+    const basePadding = getComputedStyle(wrap).paddingBlockStart;
+    const statusHeight = status.getBoundingClientRect().height;
+    wrap.style.paddingBlockStart = `calc(${basePadding} + ${statusHeight}px)`;
+}
+window.addEventListener('resize', syncAdminSaveStatusSpacing);
+function updateSaveStatus() {
+    const failed = adminSaveFailed || namedSaveFailed;
+    const status = document.getElementById('adminSaveStatus');
+    status.hidden = false;
+    status.dataset.failed = String(failed);
+    document.getElementById('adminSaveMessage').textContent = failed
+        ? (adminSaveFailed ? 'ブラウザへの自動保存に失敗しました。ロゴの画像が大きいと保存の上限を超えることがあります。' : '名前つき保存に失敗しました。') +
+          '「ユーザー設定を保存」または「今の設定をファイルに保存」でファイルを残してください。'
+        : `ブラウザに自動保存しました（${lastAdminSaveTime}）`;
+    document.getElementById('saveCurrentFile').hidden = !failed;
+    syncAdminSaveStatusSpacing();
+}
+function saveAdminState() {
+    try {
+        const data = {
+            settings:   Object.assign({}, cfg.settings),
+            s2TopLp:    cfg.s2TopLp,
+            s2TopStd:   cfg.s2TopStd,
+            lpSecPrice: cfg.lpSecPrice,
+            step1:      cfg.step1,
+            step2:      cfg.step2,
+            step3:      cfg.step3,
+            step4var:   cfg.step4var,
+            step4fix:   cfg.step4fix,
+            freeSteps:  cfg.freeSteps,
+            sns:        cfg.sns,
+            logoBase64: cfg.logoBase64,
+        };
+        localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(data));
+        adminSaveFailed = false;
+        lastAdminSaveTime = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+        updateSaveStatus();
+        return true;
+    } catch (_) {
+        if (!adminSaveFailed) toast('自動保存に失敗しました。今の設定をファイルに保存してください。', 'error');
+        adminSaveFailed = true;
+        updateSaveStatus();
+        return false;
+    }
+}
+
+function loadAdminState() {
+    try {
+        const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.settings)                 Object.assign(cfg.settings, saved.settings);
+        if (saved.s2TopLp    !== undefined) cfg.s2TopLp    = saved.s2TopLp;
+        if (saved.s2TopStd   !== undefined) cfg.s2TopStd   = saved.s2TopStd;
+        if (saved.lpSecPrice !== undefined) cfg.lpSecPrice = saved.lpSecPrice;
+        if (Array.isArray(saved.step1))     cfg.step1      = saved.step1;
+        if (Array.isArray(saved.step2))     cfg.step2      = saved.step2;
+        if (Array.isArray(saved.step3))     cfg.step3      = saved.step3;
+        if (Array.isArray(saved.step4var))  cfg.step4var   = saved.step4var;
+        if (Array.isArray(saved.step4fix))  cfg.step4fix   = saved.step4fix;
+        if (Array.isArray(saved.freeSteps)) cfg.freeSteps  = saved.freeSteps;
+        if (Array.isArray(saved.sns))       cfg.sns        = saved.sns;
+        if (Object.prototype.hasOwnProperty.call(saved, 'logoBase64')) {
+            cfg.logoBase64          = saved.logoBase64;
+            cfg.settings.logoBase64 = saved.logoBase64;
+        }
+    } catch(_) {}
+}
+
+function updateDirectionFeeUI() {
+    const type = document.getElementById('f-directionFeeType').value;
+    const valueInput = document.getElementById('f-directionFeeValue');
+    const unitLabel  = document.getElementById('direction-fee-unit');
+    valueInput.disabled = (type === 'none');
+    valueInput.style.opacity = (type === 'none') ? '0.4' : '1';
+    if (unitLabel) unitLabel.textContent = (type === 'percent') ? '%' : '円';
+}
+
+/* ═══════════════════════════════════════════════════════════
+   フォーム初期値ロード
+═══════════════════════════════════════════════════════════ */
+function loadForms() {
+    const s = cfg.settings;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    set('f-companyName',  s.companyName);
+    set('f-personName',   s.personName);
+    set('f-email',        s.email);
+    set('f-url',          s.url);
+    set('f-department',   s.department);
+    set('f-postalCode',   s.postalCode);
+    set('f-address',      s.address);
+    set('f-tel',          s.tel);
+    set('f-fax',          s.fax);
+    set('f-contactUrl',   s.contactUrl);
+    set('f-toolTitle',    s.toolTitle);
+    set('f-toolSubtitle', s.toolSubtitle);
+    set('f-pdfTitle',     s.pdfTitle);
+    set('f-pdfNote',      s.pdfNote);
+    set('f-disclaimer',   s.disclaimer);
+    document.getElementById('f-directionFeeType').value  = s.directionFeeType  || 'percent';
+    document.getElementById('f-directionFeeValue').value = (s.directionFeeValue ?? 10);
+    document.getElementById('f-taxRate').value           = (s.taxRate ?? 10);
+    updateDirectionFeeUI();
+    const s2TopLpEl = document.getElementById('f-s2TopLp');
+    if (s2TopLpEl)  s2TopLpEl.value  = cfg.s2TopLp;
+    const s2TopStdEl = document.getElementById('f-s2TopStd');
+    if (s2TopStdEl) s2TopStdEl.value = cfg.s2TopStd;
+    const lpSecEl = document.getElementById('f-lpSec');
+    if (lpSecEl)    lpSecEl.value    = cfg.lpSecPrice;
+    if (cfg.logoBase64) showLogoPrev(cfg.logoBase64, '保存済みロゴ', '');
+    buildSnsEditor();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   フォームから収集
+═══════════════════════════════════════════════════════════ */
+function collectForms(persistState = true) {
+    const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const s = cfg.settings;
+    s.companyName  = g('f-companyName');
+    s.personName   = g('f-personName');
+    s.email        = g('f-email');
+    s.url          = g('f-url');
+    s.department   = g('f-department');
+    s.postalCode   = g('f-postalCode');
+    s.address      = g('f-address');
+    s.tel          = g('f-tel');
+    s.fax          = g('f-fax');
+    s.contactUrl   = g('f-contactUrl');
+    s.toolTitle    = g('f-toolTitle');
+    s.toolSubtitle = g('f-toolSubtitle');
+    s.pdfTitle     = g('f-pdfTitle');
+    const pdfNoteEl = document.getElementById('f-pdfNote');
+    s.pdfNote = pdfNoteEl ? pdfNoteEl.value : '';
+    const disclaimerEl = document.getElementById('f-disclaimer');
+    s.disclaimer        = disclaimerEl ? disclaimerEl.value : '';
+    s.directionFeeType  = document.getElementById('f-directionFeeType').value;
+    const _dv = parseFloat(document.getElementById('f-directionFeeValue').value);
+    s.directionFeeValue = isNaN(_dv) ? 0 : _dv;
+    const _tr = parseFloat(document.getElementById('f-taxRate').value);
+    s.taxRate           = isNaN(_tr) ? 10 : _tr;
+    s.logoBase64        = cfg.logoBase64;
+
+    const s2TopLpEl = document.getElementById('f-s2TopLp');
+    if (s2TopLpEl)  cfg.s2TopLp    = parseInt(s2TopLpEl.value)  || 0;
+    const s2TopStdEl = document.getElementById('f-s2TopStd');
+    if (s2TopStdEl) cfg.s2TopStd   = parseInt(s2TopStdEl.value) || 0;
+    const lpSecEl = document.getElementById('f-lpSec');
+    if (lpSecEl)    cfg.lpSecPrice = parseInt(lpSecEl.value)    || 0;
+
+    if (persistState) saveAdminState();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ロゴ
+═══════════════════════════════════════════════════════════ */
+function showLogoPrev(base64, name, sizeStr) {
+    document.getElementById('logoZone').classList.add('hidden');
+    document.getElementById('logoPrev').classList.remove('hidden');
+    document.getElementById('logoPrevImg').src = base64;
+    document.getElementById('logoName').textContent = name;
+    document.getElementById('logoSize').textContent = sizeStr;
+}
+function resetLogoPrev() {
+    document.getElementById('logoZone').classList.remove('hidden');
+    document.getElementById('logoPrev').classList.add('hidden');
+    document.getElementById('logoPrevImg').src = '';
+    cfg.logoBase64 = '';
+    cfg.settings.logoBase64 = '';
+}
+
+function readLogoFile(file) {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/svg+xml', 'image/gif', 'image/webp'].includes(file.type)) {
+        toast('PNG・JPEG・SVG・GIF・WebPの画像を選択してください。', 'error');
+        return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+        toast('2MB以内の画像を選択してください。', 'error');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+        cfg.logoBase64 = e.target.result;
+        cfg.settings.logoBase64 = cfg.logoBase64;
+        showLogoPrev(cfg.logoBase64, file.name, (file.size / 1024).toFixed(1) + ' KB');
+        if (saveAdminState()) toast('ロゴを設定しました。名前つき保存とバックアップにも含まれます。');
+    };
+    reader.onerror = () => toast('ロゴを読み込めませんでした。', 'error');
+    reader.readAsDataURL(file);
+}
+document.getElementById('logoFile').addEventListener('change', function () {
+    readLogoFile(this.files[0]);
+    this.value = '';
+});
+
+const logoZone = document.getElementById('logoZone');
+logoZone.addEventListener('dragover', e => { e.preventDefault(); logoZone.classList.add('drag'); });
+logoZone.addEventListener('dragleave', () => logoZone.classList.remove('drag'));
+logoZone.addEventListener('drop', e => {
+    e.preventDefault();
+    logoZone.classList.remove('drag');
+    readLogoFile(e.dataTransfer.files[0]);
+});
+document.getElementById('btnRmLogo').addEventListener('click', () => { resetLogoPrev(); saveAdminState(); toast('ロゴを削除しました。', 'info'); });
+
+/* ═══════════════════════════════════════════════════════════
+   SNS エディター
+═══════════════════════════════════════════════════════════ */
+function buildSnsEditor() {
+    const c = document.getElementById('snsEditor');
+    c.innerHTML = '';
+    cfg.sns.forEach((sn, idx) => {
+        const row = document.createElement('div');
+        row.className = 'sns-row';
+
+        const labelIn = document.createElement('input');
+        labelIn.type = 'text'; labelIn.className = 'fi';
+        labelIn.placeholder = 'Twitter / X'; labelIn.value = sn.label || '';
+        labelIn.addEventListener('input', () => { cfg.sns[idx].label = labelIn.value; saveAdminState(); });
+
+        const urlIn = document.createElement('input');
+        urlIn.type = 'url'; urlIn.className = 'fi';
+        urlIn.placeholder = 'https://'; urlIn.value = sn.url || '';
+        urlIn.addEventListener('input', () => { cfg.sns[idx].url = urlIn.value; saveAdminState(); });
+
+        const del = mkDelBtn(() => { cfg.sns.splice(idx, 1); buildSnsEditor(); }, cfg.sns.length <= 1);
+        row.append(labelIn, urlIn, del);
+        c.appendChild(row);
+    });
+}
+document.getElementById('btnAddSns').addEventListener('click', () => {
+    cfg.sns.push({ label: '', url: '' });
+    buildSnsEditor();
+        saveAdminState();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   共通：項目行ビルダー
+═══════════════════════════════════════════════════════════ */
+function mkInput(val, ph, onInput) {
+    const el = document.createElement('input');
+    el.type = 'text'; el.className = 'ir-label';
+    el.value = val || ''; el.placeholder = ph;
+    el.addEventListener('input', () => { onInput(); saveAdminState(); });
+    return el;
+}
+function mkPriceInput(val, onInput, disabled = false) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ir-price-wrap';
+    const yen = document.createElement('span'); yen.className = 'yen'; yen.textContent = '¥';
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.className = 'ir-price';
+    inp.value = val || 0; inp.min = 0; inp.step = 1000;
+    inp.disabled = disabled;
+    inp.addEventListener('input', () => { onInput(); saveAdminState(); });
+    wrap.append(yen, inp);
+    return { wrap, inp };
+}
+function mkDelBtn(onClick, disabled = false) {
+    const btn = document.createElement('button');
+    btn.className = 'btn-del'; btn.title = '削除'; btn.disabled = disabled;
+    btn.innerHTML = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+    if (!disabled) btn.addEventListener('click', () => { onClick(); saveAdminState(); });
+    return btn;
+}
+function makeDraggable(row, idx, arr, rebuild) {
+    const handle = document.createElement('div');
+    handle.className = 'drag-handle';
+    handle.title = 'ドラッグして並び替え';
+    handle.innerHTML = `<svg fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1 1 0 100 2 1 1 0 000-2zM13 4a1 1 0 100 2 1 1 0 000-2zM7 9a1 1 0 100 2 1 1 0 000-2zM13 9a1 1 0 100 2 1 1 0 000-2zM7 14a1 1 0 100 2 1 1 0 000-2zM13 14a1 1 0 100 2 1 1 0 000-2z"/></svg>`;
+    handle.addEventListener('mousedown', () => { row.draggable = true; });
+    document.addEventListener('mouseup', () => { row.draggable = false; });
+    row.prepend(handle);
+    row.addEventListener('dragstart', e => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(idx));
+        setTimeout(() => row.classList.add('dragging'), 0);
+    });
+    row.addEventListener('dragend', () => { row.classList.remove('dragging'); row.draggable = false; });
+    row.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; row.classList.add('drag-over'); });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', e => {
+        e.preventDefault();
+        row.classList.remove('drag-over');
+        const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
+        if (fromIdx === idx) return;
+        arr.splice(idx, 0, arr.splice(fromIdx, 1)[0]);
+        rebuild();
+        saveAdminState();
+    });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   STEP1 エディター
+═══════════════════════════════════════════════════════════ */
+function buildS1() {
+    const c = document.getElementById('s1Editor');
+    c.innerHTML = '';
+    cfg.step1.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 's1-row';
+        const nameIn = mkInput(it.label, 'サイトタイプ名', () => { cfg.step1[idx].label = nameIn.value; });
+        const subIn  = mkInput(it.sub, 'サブテキスト（任意）', () => { cfg.step1[idx].sub = subIn.value; });
+        const del = mkDelBtn(() => { cfg.step1.splice(idx, 1); buildS1(); }, cfg.step1.length <= 1);
+        row.append(nameIn, subIn, del);
+        makeDraggable(row, idx, cfg.step1, buildS1);
+        c.appendChild(row);
+    });
+}
+document.getElementById('btnAddS1').addEventListener('click', () => {
+    cfg.step1.push({ id: `s1_c${Date.now()}`, label: '', sub: '', isLP: false });
+    buildS1();
+        saveAdminState();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   STEP2 エディター
+═══════════════════════════════════════════════════════════ */
+function buildS2() {
+    const c = document.getElementById('s2Editor');
+    c.innerHTML = '';
+    cfg.step2.forEach((cat, ci) => {
+        const sec = document.createElement('div');
+        sec.className = 'cat-section';
+
+        const head = document.createElement('div');
+        head.className = 'cat-head';
+        const nm = document.createElement('span'); nm.className = 'cat-name'; nm.textContent = cat.label;
+        const hasRequired = cat.items.some(it => it.required);
+        head.append(nm);
+        if (!hasRequired) {
+            const addBtn = document.createElement('button'); addBtn.className = 'btn-add'; addBtn.textContent = '＋ 追加';
+            addBtn.addEventListener('click', () => {
+                cat.items.push({ id: `s2_c${Date.now()}`, label: '', price: 0, pages: 1, sub: '' });
+                buildS2();
+        saveAdminState();
+            });
+            head.append(addBtn);
+        }
+        sec.appendChild(head);
+
+        cat.items.forEach((it, ii) => {
+            const row = document.createElement('div');
+            row.className = 'item-row' + (it.required ? ' req' : '');
+            const nameIn = mkInput(it.label, 'ページ名', () => { cat.items[ii].label = nameIn.value; });
+            nameIn.disabled = !!it.required;
+            const right = document.createElement('div');
+            right.style.cssText = 'display:flex;align-items:center;gap:4px;';
+            if (it.required) {
+                const placeholder = document.createElement('div');
+                const priceInfo = document.createElement('span');
+                priceInfo.className = 'req-price-info';
+                priceInfo.dataset.topPriceInfo = 'true';
+                priceInfo.textContent = `LP ¥${cfg.s2TopLp.toLocaleString('ja-JP')} / 通常 ¥${cfg.s2TopStd.toLocaleString('ja-JP')}`;
+                const b = document.createElement('span'); b.className = 'req-badge'; b.textContent = '必須';
+                right.append(b);
+                row.prepend(placeholder);
+                row.append(nameIn, priceInfo, right);
+            } else {
+                const subIn = mkInput(it.sub, 'サブテキスト（任意）', () => { cat.items[ii].sub = subIn.value; });
+                const { wrap: pw } = mkPriceInput(it.price, () => { cat.items[ii].price = parseInt(pw.querySelector('input').value) || 0; });
+                right.appendChild(mkDelBtn(() => { cat.items.splice(ii, 1); buildS2(); }));
+                row.append(nameIn, subIn, pw, right);
+                makeDraggable(row, ii, cat.items, buildS2);
+            }
+            sec.appendChild(row);
+        });
+
+        if (ci < cfg.step2.length - 1) {
+            const hr = document.createElement('hr'); hr.className = 'divider'; sec.appendChild(hr);
+        }
+        c.appendChild(sec);
+    });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   STEP3 エディター
+═══════════════════════════════════════════════════════════ */
+function buildS3() {
+    const c = document.getElementById('s3Editor');
+    c.innerHTML = '';
+    cfg.step3.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'item-row';
+        const nameIn = mkInput(it.label, '機能・演出名', () => { cfg.step3[idx].label = nameIn.value; });
+        const subIn  = mkInput(it.sub, 'サブテキスト（任意）', () => { cfg.step3[idx].sub = subIn.value; });
+        const { wrap: pw } = mkPriceInput(it.price, () => { cfg.step3[idx].price = parseInt(pw.querySelector('input').value) || 0; });
+        row.append(nameIn, subIn, pw, mkDelBtn(() => { cfg.step3.splice(idx, 1); buildS3(); }));
+        makeDraggable(row, idx, cfg.step3, buildS3);
+        c.appendChild(row);
+    });
+}
+document.getElementById('btnAddS3').addEventListener('click', () => {
+    cfg.step3.push({ id: `s3_c${Date.now()}`, label: '', price: 0, sub: '' });
+    buildS3();
+        saveAdminState();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   STEP4 エディター
+═══════════════════════════════════════════════════════════ */
+function normalizeStep4LpPrices() {
+    for (const it of cfg.step4var) {
+        const explicit = typeof it.lpPrice === 'number' && Number.isFinite(it.lpPrice);
+        if (!explicit) it.lpPrice = it.id === 's4_resp' ? 20000 : it.id === 's4_seo' ? 3000 : (it.unitPrice || 0);
+        if (typeof it.lpSecPrice !== 'number' || !Number.isFinite(it.lpSecPrice)) {
+            it.lpSecPrice = !explicit && it.id === 's4_resp' ? 1000 : 0;
+        }
+    }
+}
+function buildS4() {
+    normalizeStep4LpPrices();
+    const c = document.getElementById('s4Editor');
+    c.innerHTML = '';
+
+    const varHead = document.createElement('div');
+    varHead.className = 'cat-head';
+    const varNm = document.createElement('div');
+    varNm.innerHTML = `
+        <div class="cat-name">ページ単価系</div>
+        <div class="cat-desc">通常サイトはページ数 × 単価、LPは「LP時」＋「＋1セクションごと」× 追加セクション数で計算します。</div>`;
+    const varAdd = document.createElement('button');
+    varAdd.className = 'btn-add'; varAdd.textContent = '＋ 追加（ページ単価系）';
+    varAdd.addEventListener('click', () => {
+        cfg.step4var.push({ id: `s4v_c${Date.now()}`, label: '', unitPrice: 0, lpPrice: 0, lpSecPrice: 0, sub: '' });
+        buildS4();
+        saveAdminState();
+    });
+    varHead.append(varNm, varAdd);
+    c.appendChild(varHead);
+
+    cfg.step4var.forEach((it, idx) => {
+
+        const row = document.createElement('div');
+        row.className = 'item-row s4-var-row';
+        const nameIn = mkInput(it.label, '項目名', () => { cfg.step4var[idx].label = nameIn.value; });
+        const subIn  = mkInput(it.sub, 'サブテキスト（任意）', () => { cfg.step4var[idx].sub = subIn.value; });
+        const unitWrap = document.createElement('div');
+        unitWrap.className = 'ir-price-unit-wrap';
+        const { wrap: pw, inp: priceInp } = mkPriceInput(it.unitPrice, () => {
+            cfg.step4var[idx].unitPrice = parseInt(priceInp.value) || 0;
+        });
+        pw.querySelector('input').step = 500;
+        const unitLbl = document.createElement('span');
+        unitLbl.className = 'ir-unit-label'; unitLbl.textContent = '/ ページ';
+        unitWrap.append(pw, unitLbl);
+        row.append(nameIn, subIn, unitWrap, mkDelBtn(() => { cfg.step4var.splice(idx, 1); buildS4(); }));
+        const lpFields = document.createElement('div');
+        lpFields.className = 's4-lp-fields';
+        for (const [key, text] of [['lpPrice', 'LP時'], ['lpSecPrice', '＋1セクションごと']]) {
+            const label = document.createElement('label');
+            label.append(document.createTextNode(text));
+            const { wrap, inp } = mkPriceInput(it[key], () => { it[key] = parseInt(inp.value) || 0; });
+            inp.setAttribute('aria-label', `${it.label || '項目'} ${text}`);
+            label.appendChild(wrap);
+            lpFields.appendChild(label);
+        }
+        row.appendChild(lpFields);
+        makeDraggable(row, idx, cfg.step4var, buildS4);
+        c.appendChild(row);
+    });
+
+    const hr = document.createElement('hr'); hr.className = 'divider'; c.appendChild(hr);
+
+    const fixHead = document.createElement('div');
+    fixHead.className = 'cat-head';
+    const fixNm = document.createElement('div');
+    fixNm.innerHTML = `<div class="cat-name">固定費用</div>`;
+    const fixAdd = document.createElement('button');
+    fixAdd.className = 'btn-add'; fixAdd.textContent = '＋ 追加（固定費用）';
+    fixAdd.addEventListener('click', () => {
+        cfg.step4fix.push({ id: `s4f_c${Date.now()}`, label: '', price: 0, sub: '' });
+        buildS4();
+        saveAdminState();
+    });
+    fixHead.append(fixNm, fixAdd);
+    c.appendChild(fixHead);
+
+    cfg.step4fix.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'item-row';
+        const nameIn = mkInput(it.label, '項目名', () => { cfg.step4fix[idx].label = nameIn.value; });
+        const subIn  = mkInput(it.sub, 'サブテキスト（任意）', () => { cfg.step4fix[idx].sub = subIn.value; });
+        const { wrap: pw, inp: priceInp } = mkPriceInput(it.price, () => {
+            cfg.step4fix[idx].price = parseInt(priceInp.value) || 0;
+        });
+        row.append(nameIn, subIn, pw, mkDelBtn(() => { cfg.step4fix.splice(idx, 1); buildS4(); }));
+        makeDraggable(row, idx, cfg.step4fix, buildS4);
+        c.appendChild(row);
+    });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ユーザー設定 JSON ビルド
+═══════════════════════════════════════════════════════════ */
+function buildUserSettingsJson() {
+    collectForms(false);
+    const s = cfg.settings;
+
+    const settingsObj = Object.assign({}, s, {
+        sns:        deepCopy(cfg.sns),
+        logoBase64: cfg.logoBase64,
+    });
+
+    const template = {
+        type:      s.templateType || 'flex',
+        name:      s.templateName || '',
+        freeSteps: deepCopy(cfg.freeSteps),
+    };
+
+    if (template.type === 'web') {
+        template.s2TopLp    = cfg.s2TopLp;
+        template.s2TopStd   = cfg.s2TopStd;
+        template.lpSecPrice = cfg.lpSecPrice;
+        template.step1      = deepCopy(cfg.step1);
+        template.step2      = deepCopy(cfg.step2);
+        template.step3      = deepCopy(cfg.step3);
+        template.step4var   = deepCopy(cfg.step4var);
+        template.step4fix   = deepCopy(cfg.step4fix);
+    }
+
+    return {
+        version:    '1.0',
+        exportedAt: new Date().toISOString(),
+        settings:   settingsObj,
+        template,
+    };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   settings.js コード生成
+═══════════════════════════════════════════════════════════ */
+function generateCode() {
+    collectForms();
+    const s = cfg.settings;
+    const q = v => JSON.stringify(v || '');
+    const pdfNoteEsc    = (s.pdfNote    || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+    const disclaimerEsc = (s.disclaimer || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+
+    const logoStr = s.logoBase64
+        ? `    logoBase64: '${s.logoBase64}',`
+        : `    logoBase64: '',`;
+
+    const s1Code = cfg.step1.map(it => {
+        const id = it.id.replace(/'/g,"\\'"), lb = (it.label||'').replace(/'/g,"\\'"), sb = (it.sub||'').replace(/'/g,"\\'");
+        return sb
+            ? `    { id: '${id}', label: '${lb}', sub: '${sb}', isLP: ${!!it.isLP} },`
+            : `    { id: '${id}', label: '${lb}', isLP: ${!!it.isLP} },`;
+    }).join('\n');
+
+    const s2Code = cfg.step2.map(cat => {
+        const cl = (cat.label||'').replace(/'/g,"\\'");
+        const items = cat.items.map(it => {
+            const id = it.id.replace(/'/g,"\\'"), lb = (it.label||'').replace(/'/g,"\\'");
+            const ex = [it.required && 'required: true', it.maxQty && `maxQty: ${it.maxQty}`].filter(Boolean);
+            const subPart = it.sub ? `, sub: '${it.sub.replace(/'/g,"\\'")}' ` : '';
+            return `        { id: '${id}', label: '${lb}', price: ${it.price||0}, pages: ${it.pages||1}${ex.length ? ', '+ex.join(', ') : ''}${subPart} },`;
+        }).join('\n');
+        return `    { label: '${cl}', items: [\n${items}\n    ]},`;
+    }).join('\n');
+
+    const s3Code = cfg.step3.map(it => {
+        const id = it.id.replace(/'/g,"\\'"), lb = (it.label||'').replace(/'/g,"\\'");
+        const subPart = it.sub ? `, sub: '${it.sub.replace(/'/g,"\\'")}' ` : '';
+        return `    { id: '${id}', label: '${lb}', price: ${it.price||0}${subPart} },`;
+    }).join('\n');
+
+    const s4vCode = cfg.step4var.map(it => {
+        const id = it.id.replace(/'/g,"\\'"), lb = (it.label||'').replace(/'/g,"\\'");
+        const subPart = it.sub ? `, sub: '${it.sub.replace(/'/g,"\\'")}' ` : '';
+        return `    { id: '${id}', label: '${lb}', unitPrice: ${it.unitPrice||0}, lpPrice: ${it.lpPrice||0}, lpSecPrice: ${it.lpSecPrice||0}${subPart} },`;
+    }).join('\n');
+
+    const s4fCode = cfg.step4fix.map(it => {
+        const id = it.id.replace(/'/g,"\\'"), lb = (it.label||'').replace(/'/g,"\\'");
+        const subPart = it.sub ? `, sub: '${it.sub.replace(/'/g,"\\'")}' ` : '';
+        return `    { id: '${id}', label: '${lb}', price: ${it.price||0}${subPart} },`;
+    }).join('\n');
+
+    const snsCode = cfg.sns.map(sn => {
+        const lb = (sn.label||'').replace(/'/g,"\\'");
+        const ur = (sn.url||'').replace(/'/g,"\\'");
+        return `        { label: '${lb}', url: '${ur}' },`;
+    }).join('\n');
+
+    const freeStepsCode = cfg.freeSteps.length === 0
+        ? '    // フリーStepはまだありません。admin.html から追加できます。'
+        : cfg.freeSteps.map(fs => {
+            const fsId  = fs.id.replace(/'/g,"\\'");
+            const fsTtl = (fs.title||'').replace(/'/g,"\\'");
+            const itemsCode = (fs.items||[]).map(it => {
+                const iid = it.id.replace(/'/g,"\\'"), ilb = (it.label||'').replace(/'/g,"\\'");
+                const isubPart = it.sub ? `, sub: '${it.sub.replace(/'/g,"\\'")}' ` : '';
+                return `        { id: '${iid}', label: '${ilb}', price: ${it.price||0}${isubPart} },`;
+            }).join('\n');
+            return `    {\n        id: '${fsId}',\n        title: '${fsTtl}',\n        items: [\n${itemsCode}\n        ]\n    },`;
+        }).join('\n');
+
+    return `/**
+ * ============================================================
+ *  見積もりシミュレーター - 設定ファイル
+ *
+ *  【初回セットアップ】
+ *  admin.html を開いて設定し、「ユーザー設定を保存」でJSONファイルを
+ *  ダウンロードしてください。次回以降は「ユーザー設定を読込」で
+ *  そのJSONファイルを読み込むだけで設定が反映されます。
+ *
+ *  【テンプレートの切り替え】
+ *  admin.html の「テンプレートを読込」から templates/ フォルダ内の
+ *  JSONファイルを読み込むと、見積もりの種類を切り替えられます。
+ *  ・flex-estimate.json: 汎用版（フリーStep形式）
+ *  ・web-estimate.json:  Web制作版（4ステップ固定＋フリーStep）
+ * ============================================================
+ */
+
+/* ============================================================
+   ① 会社・ブランド情報
+   （コピーテキスト・PDF見積書のフッターに使用されます）
+============================================================ */
+const SETTINGS = {
+    /* 社名 */
+    companyName: ${q(s.companyName)},
+    /* 担当者名 */
+    personName:  ${q(s.personName)},
+    /* メールアドレス */
+    email:       ${q(s.email)},
+    /* WebサイトURL */
+    url:         ${q(s.url)},
+    /* 担当部署 */
+    department:  ${q(s.department)},
+    /* 郵便番号 */
+    postalCode:  ${q(s.postalCode)},
+    /* 住所 */
+    address:     ${q(s.address)},
+    /* 電話番号 */
+    tel:         ${q(s.tel)},
+    /* FAX番号 */
+    fax:         ${q(s.fax)},
+    /* 問い合わせページURL（「この内容で相談する」ボタンの遷移先） */
+    contactUrl:  ${q(s.contactUrl)},
+
+    /* SNS（任意：不要な行は削除、追加も可能）
+       { label: '表示名', url: 'https://...' } の形式で配列に追加 */
+    sns: [
+${snsCode}
+    ],
+
+    /* ロゴ画像（Base64形式）
+       ・admin.html のロゴアップロード機能で自動設定されます
+       ・未設定（空文字）の場合は、社名テキストを表示します */
+${logoStr}
+
+    /* PDF見積書タイトル */
+    pdfTitle:     ${q(s.pdfTitle)},
+    /* PDF注記（見積書下部に表示される注意書き） */
+    pdfNote:      '${pdfNoteEsc}',
+
+    /* 結果ページ 注意書き（見積もり結果ページ下部に表示） */
+    disclaimer:   '${disclaimerEsc}',
+
+    /* ツールタイトル（ブラウザタブ・ヘッダーに表示） */
+    toolTitle:    ${q(s.toolTitle)},
+    /* ツールサブタイトル */
+    toolSubtitle: ${q(s.toolSubtitle)},
+
+    /* localStorage キー（複数インストール時の衝突防止。基本変更不要） */
+    storageKey:   ${q(s.storageKey || 'estimate_v1')},
+
+    /* テンプレートタイプ（'flex': 汎用版 / 'web': Web制作版） */
+    templateType: ${q(s.templateType || 'flex')},
+    /* テンプレート名（表示用） */
+    templateName: ${q(s.templateName || '')},
+
+    /* ディレクション費設定 */
+    directionFeeType:  ${q(s.directionFeeType || 'percent')},   /* 'percent' | 'fixed' | 'none' */
+    directionFeeValue: ${s.directionFeeValue ?? 10},          /* percent の場合は %、fixed の場合は円 */
+
+    /* 消費税率（%） */
+    taxRate: ${s.taxRate ?? 10},
+
+    /* ------------------------------------------------------------------
+       カラー設定
+    ------------------------------------------------------------------ */
+    colorPrimary:       ${q(s.colorPrimary)},
+    colorSecondary:     ${q(s.colorSecondary)},
+    colorBg:            ${q(s.colorBg)},
+    colorAccentBg:      ${q(s.colorAccentBg)},
+    colorAccentBorder:  ${q(s.colorAccentBorder)},
+    colorWarningBg:     ${q(s.colorWarningBg)},
+    colorWarningText:   ${q(s.colorWarningText)},
+    colorWarningBorder: ${q(s.colorWarningBorder)},
+    colorPanelHeadBg:   ${q(s.colorPanelHeadBg)},
+    colorPanelHeadText: ${q(s.colorPanelHeadText)},
+    colorCardSubText:   ${q(s.colorCardSubText)},
+};
+
+
+/* ============================================================
+   ② Web制作版 固定Step 価格定数
+   （templateType が 'web' の場合のみ使用）
+============================================================ */
+const S2_TOP_PRICE_LP  = ${cfg.s2TopLp};   // LPのトップページ価格
+const S2_TOP_PRICE_STD = ${cfg.s2TopStd};   // 通常サイトのトップページ価格
+const LP_SECTION_PRICE = ${cfg.lpSecPrice};   // LP追加セクション1つあたりの価格
+
+
+/* ============================================================
+   ③ Web制作版 STEP1：サイトタイプ
+   （templateType が 'web' の場合のみ使用）
+============================================================ */
+const STEP1_ITEMS = [
+${s1Code}
+];
+
+
+/* ============================================================
+   ④ Web制作版 STEP2：ページ構成
+   （templateType が 'web' の場合のみ使用）
+============================================================ */
+const STEP2_CATS = [
+${s2Code}
+];
+
+
+/* ============================================================
+   ⑤ Web制作版 STEP3：機能・演出
+   （templateType が 'web' の場合のみ使用）
+============================================================ */
+const STEP3_ITEMS = [
+${s3Code}
+];
+
+
+/* ============================================================
+   ⑥ Web制作版 STEP4：システム・設定
+   （templateType が 'web' の場合のみ使用）
+============================================================ */
+/* ページ数×単価（LP時は calcTotals() で別途処理） */
+const STEP4_VAR = [
+${s4vCode}
+];
+
+/* 固定価格 */
+const STEP4_FIX = [
+${s4fCode}
+];
+
+
+/* ============================================================
+   ⑦ フリーStep（汎用版では Step1以降、Web制作版では Step5以降）
+   チェックボックス型で複数選択・価格加算方式です。
+============================================================ */
+const FREE_STEPS = [
+${freeStepsCode}
+];
+`;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ユーザー設定 IndexedDB / 保存・選択モーダル
+═══════════════════════════════════════════════════════════ */
+
+document.getElementById('saveCurrentFile').addEventListener('click', () => {
+    const json = buildUserSettingsJson();
+    const company = (json.settings.companyName || '設定').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+    const now = new Date();
+    const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mitsurimo-settings-${company}-${date}.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+});
+window.addEventListener('DOMContentLoaded', () => {
+    // core.js の組み直し後に details の外へ置き、保存エリアを閉じても補足を残します。
+    document.querySelector('.save-area').appendChild(document.getElementById('previewHelp'));
+});
+
+// IndexedDB の全設定をバックアップファイルとしてダウンロード（ロゴを含む）
+async function downloadUserSettingsBackup() {
+    const list = await UserSettingsDB.getAll();
+    const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = `mitsurimo-backup-${date}.json`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+
+// サーバーから users/settings.json を読み込んで IndexedDB とマージ
+async function loadUsersFromServer() {
+    if (location.protocol === 'file:') return;
+    try {
+        const res = await fetch('./users/settings.json');
+        if (!res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list)) return;
+        for (const entry of list) {
+            if (!entry.id || !entry.settings || !entry.template) continue;
+            await UserSettingsDB.save(entry); // 同IDは上書き、新IDは追加
+        }
+    } catch (e) { /* エラーは無視 */ }
+}
+
+// ── 保存名入力モーダル ──
+function openUserSaveModal() {
+    collectForms();
+    document.getElementById('usaveDisplayName').value = cfg.settings.templateName || cfg.settings.companyName || '';
+    document.getElementById('usaveModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => document.getElementById('usaveDisplayName').select(), 50);
+}
+
+function closeUserSaveModal() {
+    document.getElementById('usaveModal').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('usaveCancelBtn').addEventListener('click', closeUserSaveModal);
+
+document.getElementById('usaveConfirmBtn').addEventListener('click', async () => {
+    const displayName = document.getElementById('usaveDisplayName').value.trim();
+    if (!displayName) {
+        document.getElementById('usaveDisplayName').focus();
+        return;
+    }
+    closeUserSaveModal();
+
+    const json = buildUserSettingsJson();
+
+    const entry = {
+        id:          generateUUID(),
+        displayName,
+        savedAt:     new Date().toISOString().slice(0, 10),
+        settings:    json.settings,
+        template:    json.template,
+    };
+
+    try {
+        await UserSettingsDB.save(entry);
+        await downloadUserSettingsBackup();
+        namedSaveFailed = false;
+        updateSaveStatus();
+        toast(`「${displayName}」を保存しました。バックアップをダウンロードしました。`);
+    } catch (e) {
+        namedSaveFailed = true;
+        updateSaveStatus();
+        toast('名前つき保存に失敗しました。画面上部の「今の設定をファイルに保存」を使ってください。', 'error');
+    }
+});
+
+document.getElementById('btnDl').addEventListener('click', openUserSaveModal);
+
+// ── 選択モーダル ──
+function openUserSelectModal() {
+    document.getElementById('userSelectModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderUserList();
+}
+
+function closeUserSelectModal() {
+    document.getElementById('userSelectModal').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+function handleUserSelectOverlayClick(e) {
+    if (e.target === document.getElementById('userSelectModal')) closeUserSelectModal();
+}
+
+async function renderUserList() {
+    const grid = document.getElementById('userSelectGrid');
+    grid.innerHTML = '<div style="padding:40px;text-align:center;color:#aaa;font-size:13px">読み込み中…</div>';
+    try {
+        const list = await UserSettingsDB.getAll();
+        list.sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+        if (list.length === 0) {
+            grid.innerHTML = '<div style="padding:40px;text-align:center;color:#aaa;font-size:13px">保存されたユーザー設定がありません</div>';
+            return;
+        }
+        grid.innerHTML = '';
+        list.forEach(entry => {
+            const card = document.createElement('div');
+            card.className = 'usr-card';
+            const tmplName = entry.template?.name || entry.template?.type || '—';
+            card.innerHTML = `
+                <button class="usr-card__body">
+                    <div class="usr-card__name">${escHtml(entry.displayName)}</div>
+                    <div class="usr-card__meta">${escHtml(tmplName)} · ${escHtml(entry.savedAt || '')}</div>
+                </button>
+                <button class="usr-card__del" title="削除">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>`;
+            card.querySelector('.usr-card__body').addEventListener('click', () => applyUserSetting(entry));
+            card.querySelector('.usr-card__del').addEventListener('click', async () => {
+                if (!confirm(`「${entry.displayName}」を削除しますか？`)) return;
+                await UserSettingsDB.remove(entry.id);
+                toast('削除しました。', 'info');
+                renderUserList();
+            });
+            grid.appendChild(card);
+        });
+    } catch (e) {
+        grid.innerHTML = '<div style="padding:40px;text-align:center;color:#aaa;font-size:13px">読み込みに失敗しました</div>';
+    }
+}
+
+function applyUserSetting(entry) {
+    const tmplName = entry.template?.name || entry.template?.type || 'テンプレート';
+    if (!confirm(
+        `ユーザー設定を読み込みます。\n\n` +
+        `設定名：${entry.displayName}\n` +
+        `テンプレート：${tmplName}\n\n` +
+        `現在の設定（会社情報・カラー・テンプレート）が上書きされます。\n` +
+        (Object.prototype.hasOwnProperty.call(entry.settings, 'logoBase64')
+            ? `保存したロゴも反映します（空の場合は削除します）。\n\n`
+            : `この旧設定にはロゴがないため、今のロゴを保ちます。\n\n`) +
+        `よろしいですか？`
+    )) return;
+    Object.assign(cfg.settings, entry.settings);
+    if (Object.prototype.hasOwnProperty.call(entry.settings, 'logoBase64')) {
+        cfg.logoBase64 = entry.settings.logoBase64 || '';
+        cfg.settings.logoBase64 = cfg.logoBase64;
+        if (cfg.logoBase64) showLogoPrev(cfg.logoBase64, '保存済みロゴ', '');
+        else resetLogoPrev();
+    }
+    if (Array.isArray(entry.settings.sns)) cfg.sns = deepCopy(entry.settings.sns);
+    applyTemplate(entry.template);
+    saveAdminState();
+    loadForms();
+    buildColorGrid();
+    Object.keys(ADMIN_COLOR_MAP).forEach(key => {
+        const val = cfg.settings[key];
+        if (val) applyAdminColor(key, val);
+    });
+    buildS1(); buildS2(); buildS3(); buildS4();
+    updateTemplateTypeUI();
+    closeUserSelectModal();
+    toast(`「${entry.displayName}」を読み込みました。`);
+}
+
+document.getElementById('btnUserSelect').addEventListener('click', openUserSelectModal);
+
+/* ═══════════════════════════════════════════════════════════
+   コードをコピー（settings.js 形式）
+═══════════════════════════════════════════════════════════ */
+document.getElementById('btnCp').addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(generateCode());
+        toast('settings.js コードをクリップボードにコピーしました！');
+    } catch { toast('コピーに失敗しました。', 'error'); }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   ユーザー設定を読込（JSON形式）
+═══════════════════════════════════════════════════════════ */
+document.getElementById('btnSettingsLoad').addEventListener('click', () => {
+    document.getElementById('settingsLoadFile').click();
+});
+
+document.getElementById('settingsLoadFile').addEventListener('change', function () {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        let data;
+        try { data = JSON.parse(e.target.result); }
+        catch {
+            toast('JSONの読み込みに失敗しました。正しいファイルを選択してください。', 'error');
+            return;
+        }
+        // 新形式：バックアップ配列 [{id, displayName, savedAt, settings, template}, ...]
+        if (Array.isArray(data)) {
+            const entries = data.filter(e => e && e.id && e.settings && e.template);
+            if (entries.length === 0) {
+                toast('バックアップファイルに有効なデータがありません。', 'error');
+                return;
+            }
+            if (!confirm(
+                `バックアップファイルを読み込みます。\n\n` +
+                `${entries.length} 件のユーザー設定が IndexedDB に追加（同一IDは上書き）されます。\n` +
+                `現在の管理画面の設定は変更されません。\n` +
+                `よろしいですか？`
+            )) return;
+            Promise.all(entries.map(e => UserSettingsDB.save(e)))
+                .then(() => toast(`${entries.length} 件のユーザー設定を読み込みました。`))
+                .catch(() => toast('IndexedDB への保存に失敗しました。', 'error'));
+            return;
+        }
+
+        // 旧形式：{ settings, template }
+        if (!data.settings || !data.template) {
+            toast('ユーザー設定ファイルの形式が正しくありません（settings・template フィールドが必要です）。', 'error');
+            return;
+        }
+
+        const tmplName = data.template.name || data.template.type || 'テンプレート';
+        if (!confirm(
+            `ユーザー設定ファイルを読み込みます。\n\n` +
+            `テンプレート：${tmplName}\n\n` +
+            `現在の設定（会社情報・カラー・テンプレート）がすべて上書きされます。\n` +
+            `よろしいですか？`
+        )) return;
+
+        // 設定を適用
+        Object.assign(cfg.settings, data.settings);
+        if (Array.isArray(data.settings.sns)) cfg.sns = deepCopy(data.settings.sns);
+        if (data.settings.logoBase64) {
+            cfg.logoBase64          = data.settings.logoBase64;
+            cfg.settings.logoBase64 = data.settings.logoBase64;
+        } else {
+            cfg.logoBase64          = '';
+            cfg.settings.logoBase64 = '';
+            resetLogoPrev();
+        }
+
+        // テンプレートを適用
+        applyTemplate(data.template);
+
+        saveAdminState();
+        loadForms();
+        buildColorGrid();
+        Object.keys(ADMIN_COLOR_MAP).forEach(key => {
+            const val = cfg.settings[key];
+            if (val) applyAdminColor(key, val);
+        });
+        buildS1(); buildS2(); buildS3(); buildS4();
+        updateTemplateTypeUI();
+        toast('ユーザー設定を読み込みました。');
+    };
+    reader.readAsText(file);
+    this.value = '';
+});
+
+/* ═══════════════════════════════════════════════════════════
+   テンプレートモーダル
+═══════════════════════════════════════════════════════════ */
+
+const TPL_CATEGORIES = [
+    { id: 'all',       label: 'すべて' },
+    { id: 'web',       label: 'Web・IT' },
+    { id: 'creative',  label: 'クリエイティブ' },
+    { id: 'business',  label: 'ビジネス' },
+    { id: 'marketing', label: 'マーケティング' },
+    { id: 'lifestyle', label: '生活・サービス' },
+];
+
+// ビルトインテンプレート（fetch失敗時・file://時のフォールバック）
+const BUILTIN_TEMPLATES = [
+    {
+        id: 'web-estimate', category: 'web',
+        type: 'web', name: 'Web制作',
+        description: 'Web制作・ホームページ制作向けの4ステップテンプレートです。サイトタイプ・ページ構成・機能・システム設定を選択できます。',
+        s2TopLp: 70000, s2TopStd: 65000, lpSecPrice: 15000,
+        step1: [
+            { id:'s1_lp',      label:'ランディングページ (LP)', sub:'1ページ・5セクション', isLP:true  },
+            { id:'s1_web',     label:'ウェブサイト（複数ページ）', isLP:false },
+            { id:'s1_recruit', label:'採用サイト', isLP:false },
+            { id:'s1_ec',      label:'ECサイト', isLP:false },
+            { id:'s1_media',   label:'メディア・ブログサイト', isLP:false }
+        ],
+        step2: [
+            { label:'必須', items:[ { id:'s2_top', label:'トップページ', price:65000, pages:1, required:true, maxQty:1 } ] },
+            { label:'基本情報', items:[
+                { id:'s2_concept', label:'私たちについて', price:20000, pages:1 },
+                { id:'s2_service', label:'サービス紹介', price:20000, pages:1 },
+                { id:'s2_company', label:'会社概要', price:15000, pages:1 },
+                { id:'s2_message', label:'代表からのメッセージ', price:15000, pages:1 },
+                { id:'s2_profile', label:'プロフィール', price:15000, pages:1 },
+                { id:'s2_access',  label:'アクセス・地図', price:15000, pages:1 }
+            ]},
+            { label:'実績・商品', items:[
+                { id:'s2_works',   label:'実績紹介（一覧・詳細）', price:30000, pages:2 },
+                { id:'s2_product', label:'商品紹介（一覧・詳細）', price:30000, pages:2 },
+                { id:'s2_staff',   label:'スタッフ・社員紹介（一覧・詳細）', price:30000, pages:2 },
+                { id:'s2_blog',    label:'ブログ・お知らせ（一覧・詳細）', price:30000, pages:2 },
+                { id:'s2_voice',   label:'お客様の声（一覧）', price:24000, pages:1 },
+                { id:'s2_faq',     label:'よくある質問（一覧）', price:24000, pages:1 }
+            ]},
+            { label:'法的・規約', items:[
+                { id:'s2_privacy', label:'プライバシーポリシー', price:12000, pages:1 },
+                { id:'s2_terms',   label:'利用規約', price:12000, pages:1 },
+                { id:'s2_tokusho', label:'特定商取引法に基づく表記', price:10000, pages:1 }
+            ]},
+            { label:'その他', items:[
+                { id:'s2_contact',   label:'お問い合わせページ', price:12000, pages:1 },
+                { id:'s2_recruit',   label:'採用募集要項一覧（簡易一覧）', price:24000, pages:1 },
+                { id:'s2_recruitlp', label:'採用情報LP（5セクション）', price:70000, pages:1 },
+                { id:'s2_gallery',   label:'ギャラリー・フォト', price:24000, pages:1 },
+                { id:'s2_404',       label:'404エラーページ', price:15000, pages:1 }
+            ]}
+        ],
+        step3: [
+            { id:'s3_form',      label:'お問い合わせフォーム機能実装', price:25000 },
+            { id:'s3_slider',    label:'スライダー・カルーセル実装', price:25000 },
+            { id:'s3_anime',     label:'アニメーション演出（フェードイン等）', price:25000 },
+            { id:'s3_gsap',      label:'高度なアニメーション（GSAP等）', price:50000 },
+            { id:'s3_gmap',      label:'Googleマップ埋め込み', price:6000 },
+            { id:'s3_sns',       label:'SNS連携（フィード表示）', price:18000 },
+            { id:'s3_search',    label:'サイト内検索機能', price:30000 },
+            { id:'s3_multilang', label:'多言語対応切り替え機能', price:100000 }
+        ],
+        step4var: [
+            { id:'s4_resp', label:'レスポンシブ対応', unitPrice:5000 },
+            { id:'s4_seo',  label:'基本的なSEO設定', unitPrice:3000 }
+        ],
+        step4fix: [
+            { id:'s4_wp',       label:'WordPress構築', price:50000 },
+            { id:'s4_ec',       label:'EC機能実装（決済機能等）', price:100000 },
+            { id:'s4_ga4',      label:'アクセス解析タグ設置 (GA4)', price:10000 },
+            { id:'s4_server',   label:'サーバー・ドメイン設定代行', price:15000 },
+            { id:'s4_security', label:'WordPressセキュリティ対策', price:35000 }
+        ],
+        freeSteps: []
+    },
+    {
+        id: 'app-lite-estimate', category: 'web',
+        type: 'flex', name: 'システム・アプリ開発',
+        description: '機能単位で費用を積み上げる開発見積テンプレートです。「予算内でどこまでできるか」の着地点を見つけやすくします。',
+        freeSteps: [
+            { id:'fs_001', title:'プラットフォーム', items:[
+                { id:'fs_001_a', label:'Webアプリ（ブラウザ対応）', price:80000 },
+                { id:'fs_001_b', label:'iOSアプリ（iPhone対応）', price:150000 },
+                { id:'fs_001_c', label:'Androidアプリ対応', price:150000 },
+                { id:'fs_001_d', label:'iOS / Android 両対応（クロスプラットフォーム）', price:200000 }
+            ]},
+            { id:'fs_002', title:'ユーザー管理・認証機能', items:[
+                { id:'fs_002_a', label:'メール＋パスワードログイン', price:30000 },
+                { id:'fs_002_b', label:'SNSログイン（Google / Apple等）', price:20000 },
+                { id:'fs_002_c', label:'会員登録・プロフィール管理', price:25000 },
+                { id:'fs_002_d', label:'権限管理（管理者・一般ユーザー区分）', price:20000 }
+            ]},
+            { id:'fs_003', title:'主要機能', items:[
+                { id:'fs_003_a', label:'お問い合わせ・申し込みフォーム', price:20000 },
+                { id:'fs_003_b', label:'決済機能（Stripe等・単発購入）', price:50000 },
+                { id:'fs_003_c', label:'サブスクリプション（定期課金）', price:40000 },
+                { id:'fs_003_d', label:'プッシュ通知・メール自動送信', price:25000 },
+                { id:'fs_003_e', label:'検索・フィルタリング機能', price:30000 },
+                { id:'fs_003_f', label:'チャット・メッセージ機能', price:50000 }
+            ]},
+            { id:'fs_004', title:'管理画面・外部連携', items:[
+                { id:'fs_004_a', label:'管理画面（シンプル・データ閲覧・編集）', price:60000 },
+                { id:'fs_004_b', label:'CSVエクスポート・データ出力機能', price:15000 },
+                { id:'fs_004_c', label:'外部API連携（1サービスごと）', price:30000 },
+                { id:'fs_004_d', label:'Google Analytics・計測タグ設定', price:10000 }
+            ]},
+            { id:'fs_005', title:'デザイン・リリース・保守', items:[
+                { id:'fs_005_a', label:'UIデザイン（Figmaによる画面設計）', price:50000 },
+                { id:'fs_005_b', label:'ストア申請・リリース対応（iOS / Android）', price:20000 },
+                { id:'fs_005_c', label:'テスト・バグ修正対応（リリース後1か月）', price:30000 },
+                { id:'fs_005_d', label:'月次保守・運用サポート', price:20000 }
+            ]}
+        ]
+    },
+    {
+        id: 'flex-estimate', category: 'creative',
+        type: 'flex', name: '動画制作',
+        description: '動画制作・映像制作向けの汎用テンプレートです。編集・アニメーション・撮影・納品オプションまで対応しています。',
+        freeSteps: [
+            { id:'fs_001', title:'映像編集', items:[
+                { id:'fs_001_a', label:'動画編集（カット・BGM・SE）', price:30000 },
+                { id:'fs_001_b', label:'テロップ・字幕制作', price:15000 },
+                { id:'fs_001_c', label:'カラーグレーディング', price:20000 }
+            ]},
+            { id:'fs_002', title:'アニメーション', items:[
+                { id:'fs_002_a', label:'モーショングラフィックス', price:40000 },
+                { id:'fs_002_b', label:'ロゴアニメーション', price:25000 },
+                { id:'fs_002_c', label:'タイトルアニメーション', price:20000 }
+            ]},
+            { id:'fs_003', title:'制作物', items:[
+                { id:'fs_003_a', label:'台本・脚本作成', price:30000 },
+                { id:'fs_003_b', label:'BGM・効果音（著作権フリー）選定', price:10000 },
+                { id:'fs_003_c', label:'サムネイル制作', price:8000 }
+            ]},
+            { id:'fs_004', title:'撮影・スタッフ', items:[
+                { id:'fs_004_a', label:'カメラマン派遣（1日）', price:50000 },
+                { id:'fs_004_b', label:'スタジオレンタル（1日）', price:30000 },
+                { id:'fs_004_c', label:'プロナレーター', price:40000 },
+                { id:'fs_004_d', label:'出演者・モデル（1名）', price:35000 },
+                { id:'fs_004_e', label:'ドローン撮影（1日）', price:80000 }
+            ]},
+            { id:'fs_005', title:'仕上がり・納品オプション', items:[
+                { id:'fs_005_a', label:'4K画質で納品', price:20000 },
+                { id:'fs_005_b', label:'特急制作（通常の半分以下の工期）', price:30000 },
+                { id:'fs_005_c', label:'元データ（RAW・プロジェクトファイル）納品', price:15000 },
+                { id:'fs_005_d', label:'SNS用リサイズ版追加（縦型・正方形）', price:10000 },
+                { id:'fs_005_e', label:'英語字幕・翻訳追加', price:25000 },
+                { id:'fs_005_f', label:'追加修正対応（＋2回）', price:15000 }
+            ]}
+        ]
+    },
+    {
+        id: 'graphic-estimate', category: 'creative',
+        type: 'flex', name: 'グラフィックデザイン',
+        description: 'バナー・チラシ・ポスターなど、印刷物・Web広告のグラフィックデザイン向けテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'バナー・Web広告', items:[
+                { id:'fs_001_a', label:'Webバナー（1サイズ）', price:8000 },
+                { id:'fs_001_b', label:'Webバナー（3サイズセット）', price:20000 },
+                { id:'fs_001_c', label:'SNS広告バナー（3パターン）', price:25000 },
+                { id:'fs_001_d', label:'ディスプレイ広告セット（6サイズ）', price:40000 }
+            ]},
+            { id:'fs_002', title:'チラシ・フライヤー', items:[
+                { id:'fs_002_a', label:'チラシ・フライヤー（片面）', price:25000 },
+                { id:'fs_002_b', label:'チラシ・フライヤー（両面）', price:35000 },
+                { id:'fs_002_c', label:'DM・はがきデザイン', price:20000 },
+                { id:'fs_002_d', label:'折りパンフレット（三つ折り・観音折り）', price:45000 }
+            ]},
+            { id:'fs_003', title:'ポスター・看板', items:[
+                { id:'fs_003_a', label:'ポスターデザイン（A3〜A1）', price:35000 },
+                { id:'fs_003_b', label:'屋外看板・横断幕デザイン', price:40000 },
+                { id:'fs_003_c', label:'店頭POP・卓上スタンドデザイン', price:15000 },
+                { id:'fs_003_d', label:'のぼりデザイン', price:18000 }
+            ]},
+            { id:'fs_004', title:'SNS・デジタルコンテンツ', items:[
+                { id:'fs_004_a', label:'SNS投稿画像（1枚）', price:5000 },
+                { id:'fs_004_b', label:'SNS投稿画像（10枚セット）', price:40000 },
+                { id:'fs_004_c', label:'Instagramフィード統一デザイン', price:50000 },
+                { id:'fs_004_d', label:'プレゼン資料テンプレート（10p）', price:30000 }
+            ]},
+            { id:'fs_005', title:'オプション・仕上げ', items:[
+                { id:'fs_005_a', label:'修正対応の追加（＋2回）', price:10000 },
+                { id:'fs_005_b', label:'AIデータ（Illustrator）納品', price:10000 },
+                { id:'fs_005_c', label:'特急対応（3営業日以内）', price:15000 },
+                { id:'fs_005_d', label:'印刷入稿データ作成・入稿代行', price:10000 },
+                { id:'fs_005_e', label:'複数パターン（カラー違い等）制作', price:15000 }
+            ]}
+        ]
+    },
+    {
+        id: 'logo-estimate', category: 'creative',
+        type: 'flex', name: 'ロゴ・ブランディング制作',
+        description: 'ロゴ制作・ブランドアイデンティティ構築向けのテンプレートです。提案数・修正回数・納品形式・ガイドライン・ツール展開まで一括で見積もれます。',
+        freeSteps: [
+            { id:'fs_001', title:'ロゴ制作', items:[
+                { id:'fs_001_a', label:'ロゴデザイン（シンボル＋ロゴタイプ）', price:80000 },
+                { id:'fs_001_b', label:'ロゴタイプのみ（文字ロゴ）', price:50000 },
+                { id:'fs_001_c', label:'シンボルマーク（アイコン）のみ', price:50000 },
+                { id:'fs_001_d', label:'ファビコン・アプリアイコン', price:8000 }
+            ]},
+            { id:'fs_002', title:'提案・修正プロセス', items:[
+                { id:'fs_002_a', label:'初回提案（3案）', price:30000 },
+                { id:'fs_002_b', label:'追加提案（＋1案）', price:15000 },
+                { id:'fs_002_c', label:'修正対応の追加（＋2回）', price:20000 },
+                { id:'fs_002_d', label:'ヒアリング・打ち合わせ（1時間）', price:15000 }
+            ]},
+            { id:'fs_003', title:'納品データ形式', items:[
+                { id:'fs_003_a', label:'AIデータ（Illustratorファイル）納品', price:20000 },
+                { id:'fs_003_b', label:'PDF・SVG・PNG各種セット納品', price:10000 },
+                { id:'fs_003_c', label:'カラーバリエーション（白黒・グレー・反転）', price:15000 },
+                { id:'fs_003_d', label:'縦横レイアウトバリエーション', price:12000 }
+            ]},
+            { id:'fs_004', title:'ブランドガイドライン', items:[
+                { id:'fs_004_a', label:'カラーパレット・フォント定義書', price:20000 },
+                { id:'fs_004_b', label:'ブランドガイドライン 簡易版（A4 4〜8ページ）', price:50000 },
+                { id:'fs_004_c', label:'ブランドガイドライン 詳細版（A4 16〜24ページ）', price:100000 },
+                { id:'fs_004_d', label:'ブランドコンセプトブック', price:80000 }
+            ]},
+            { id:'fs_005', title:'ツール展開（アプリケーション）', items:[
+                { id:'fs_005_a', label:'名刺デザイン（両面）', price:25000 },
+                { id:'fs_005_b', label:'封筒デザイン（長3・角2）', price:20000 },
+                { id:'fs_005_c', label:'レターヘッド・便箋デザイン', price:18000 },
+                { id:'fs_005_d', label:'SNSプロフィール画像・ヘッダー一式', price:20000 },
+                { id:'fs_005_e', label:'メールシグネチャーデザイン', price:15000 },
+                { id:'fs_005_f', label:'会社案内・パンフレット（表紙デザイン）', price:30000 }
+            ]}
+        ]
+    },
+    {
+        id: 'photo-estimate', category: 'creative',
+        type: 'flex', name: '写真撮影',
+        description: '商品・人物・空間など各種写真撮影向けのテンプレートです。撮影種別・スタッフ・レタッチ・納品形式まで対応しています。',
+        freeSteps: [
+            { id:'fs_001', title:'撮影種別', items:[
+                { id:'fs_001_a', label:'商品撮影（1〜10点）', price:30000 },
+                { id:'fs_001_b', label:'商品撮影（追加10点ごと）', price:15000 },
+                { id:'fs_001_c', label:'人物・ポートレート撮影（半日）', price:40000 },
+                { id:'fs_001_d', label:'人物・ポートレート撮影（1日）', price:70000 },
+                { id:'fs_001_e', label:'空間・店舗・建築撮影（半日）', price:50000 },
+                { id:'fs_001_f', label:'料理・フード撮影（半日）', price:40000 },
+                { id:'fs_001_g', label:'イベント・取材撮影（半日）', price:40000 }
+            ]},
+            { id:'fs_002', title:'スタッフ・機材', items:[
+                { id:'fs_002_a', label:'スタイリスト（半日）', price:30000 },
+                { id:'fs_002_b', label:'ヘアメイク（半日）', price:25000 },
+                { id:'fs_002_c', label:'モデル（1名・半日）', price:35000 },
+                { id:'fs_002_d', label:'スタジオレンタル（半日）', price:20000 },
+                { id:'fs_002_e', label:'照明機材・背景紙セット', price:15000 },
+                { id:'fs_002_f', label:'ドローン撮影（1回）', price:50000 }
+            ]},
+            { id:'fs_003', title:'レタッチ・補正', items:[
+                { id:'fs_003_a', label:'基本補正（明るさ・色調整）', price:10000 },
+                { id:'fs_003_b', label:'人物肌補正・美肌レタッチ（1〜5カット）', price:15000 },
+                { id:'fs_003_c', label:'背景切り抜き・合成（1〜10点）', price:20000 },
+                { id:'fs_003_d', label:'ハイクオリティレタッチ（1カット）', price:5000 }
+            ]},
+            { id:'fs_004', title:'納品・オプション', items:[
+                { id:'fs_004_a', label:'RAWデータ納品', price:15000 },
+                { id:'fs_004_b', label:'納品点数の追加（＋20カット）', price:10000 },
+                { id:'fs_004_c', label:'当日・翌日納品（特急対応）', price:20000 },
+                { id:'fs_004_d', label:'Web用・SNS用リサイズ一括書き出し', price:8000 },
+                { id:'fs_004_e', label:'交通費・出張費（実費精算）', price:10000 }
+            ]}
+        ]
+    },
+    {
+        id: 'copy-estimate', category: 'creative',
+        type: 'flex', name: 'ライティング・コピーライティング',
+        description: 'キャッチコピー・Web記事・SEOライティング・プレスリリースなど、文章制作全般に対応したテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'コピーライティング', items:[
+                { id:'fs_001_a', label:'キャッチコピー（3案提案）', price:30000 },
+                { id:'fs_001_b', label:'LP全体のコピーライティング', price:80000 },
+                { id:'fs_001_c', label:'広告・CMコピー（3案）', price:50000 },
+                { id:'fs_001_d', label:'商品コンセプト・ネーミング（5案）', price:40000 },
+                { id:'fs_001_e', label:'ブランドスローガン・タグライン（3案）', price:30000 }
+            ]},
+            { id:'fs_002', title:'Web記事・ブログ', items:[
+                { id:'fs_002_a', label:'SEO記事（2,000字〜）', price:15000 },
+                { id:'fs_002_b', label:'SEO記事（4,000字〜）', price:25000 },
+                { id:'fs_002_c', label:'インタビュー記事（取材〜執筆）', price:40000 },
+                { id:'fs_002_d', label:'会社・サービス紹介ページ文章', price:30000 },
+                { id:'fs_002_e', label:'キーワード調査・構成案作成', price:15000 }
+            ]},
+            { id:'fs_003', title:'プレスリリース・ビジネス文書', items:[
+                { id:'fs_003_a', label:'プレスリリース作成（1本）', price:25000 },
+                { id:'fs_003_b', label:'会社概要・会社案内文章', price:20000 },
+                { id:'fs_003_c', label:'採用要項・求人原稿', price:20000 },
+                { id:'fs_003_d', label:'メールマガジン（1通）', price:15000 },
+                { id:'fs_003_e', label:'事業計画書・提案書の文章サポート', price:50000 }
+            ]},
+            { id:'fs_004', title:'翻訳・校正', items:[
+                { id:'fs_004_a', label:'日本語校正・リライト（1,000字）', price:5000 },
+                { id:'fs_004_b', label:'英日翻訳（1,000字）', price:10000 },
+                { id:'fs_004_c', label:'日英翻訳（1,000字）', price:12000 },
+                { id:'fs_004_d', label:'ネイティブチェック（英語・1,000字）', price:8000 }
+            ]},
+            { id:'fs_005', title:'オプション', items:[
+                { id:'fs_005_a', label:'修正対応の追加（＋2回）', price:10000 },
+                { id:'fs_005_b', label:'特急納品（3営業日以内）', price:15000 },
+                { id:'fs_005_c', label:'ヒアリング・インタビュー対応（1時間）', price:15000 }
+            ]}
+        ]
+    },
+    {
+        id: 'consulting-estimate', category: 'business',
+        type: 'flex', name: 'コンサルティング・コーチング',
+        description: '月間セッション回数・サポート手段・資料添削など、コンサルやコーチングのプランを項目別にシミュレーションできるテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'セッション設計', items:[
+                { id:'fs_001_a', label:'セッション（月1回・60分）', price:30000 },
+                { id:'fs_001_b', label:'セッション（月2回・60分）', price:55000 },
+                { id:'fs_001_c', label:'セッション（月4回・60分）', price:100000 },
+                { id:'fs_001_d', label:'セッション時間の延長（＋30分／回）', price:10000 },
+                { id:'fs_001_e', label:'初回無料相談・ヒアリング（60分）', price:0 }
+            ]},
+            { id:'fs_002', title:'チャット・メールサポート', items:[
+                { id:'fs_002_a', label:'チャットサポートなし', price:0 },
+                { id:'fs_002_b', label:'チャットサポートあり（営業時間内・返信48h）', price:15000 },
+                { id:'fs_002_c', label:'チャットサポートあり（返信24h・優先対応）', price:30000 },
+                { id:'fs_002_d', label:'緊急相談対応（24h・回数無制限）', price:50000 }
+            ]},
+            { id:'fs_003', title:'資料添削・成果物レビュー', items:[
+                { id:'fs_003_a', label:'資料・文章の添削（月2回まで）', price:15000 },
+                { id:'fs_003_b', label:'資料・文章の添削（月無制限）', price:30000 },
+                { id:'fs_003_c', label:'事業計画書・提案書レビュー（1件）', price:30000 },
+                { id:'fs_003_d', label:'課題・宿題のフィードバック（月次）', price:20000 }
+            ]},
+            { id:'fs_004', title:'提供コンテンツ・ツール', items:[
+                { id:'fs_004_a', label:'オリジナル教材・ワークシート提供', price:20000 },
+                { id:'fs_004_b', label:'会員限定動画・音声コンテンツ提供', price:20000 },
+                { id:'fs_004_c', label:'月次レポート・振り返りシート提出', price:10000 },
+                { id:'fs_004_d', label:'ロードマップ・アクションプラン作成（初回）', price:30000 }
+            ]},
+            { id:'fs_005', title:'開催形式・契約オプション', items:[
+                { id:'fs_005_a', label:'オンライン（Zoom等）', price:0 },
+                { id:'fs_005_b', label:'対面（カフェ・貸会議室・交通費実費）', price:15000 },
+                { id:'fs_005_c', label:'3か月パック（月額割引適用）', price:-15000 },
+                { id:'fs_005_d', label:'6か月パック（月額割引適用）', price:-30000 }
+            ]}
+        ]
+    },
+    {
+        id: 'seminar-estimate', category: 'business',
+        type: 'flex', name: 'セミナー・研修講師',
+        description: '登壇料・カリキュラム作成・資料制作・ワークショップなど、講師依頼の費用を項目別に整理できるテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'登壇・講義', items:[
+                { id:'fs_001_a', label:'登壇料（〜1時間）', price:50000 },
+                { id:'fs_001_b', label:'登壇料（〜2時間）', price:80000 },
+                { id:'fs_001_c', label:'登壇料（半日・3〜4時間）', price:120000 },
+                { id:'fs_001_d', label:'登壇料（1日・6〜8時間）', price:200000 },
+                { id:'fs_001_e', label:'追加登壇日（2日目以降）', price:150000 }
+            ]},
+            { id:'fs_002', title:'カリキュラム・資料作成', items:[
+                { id:'fs_002_a', label:'既存カリキュラムの転用・軽微なカスタマイズ', price:20000 },
+                { id:'fs_002_b', label:'新規カリキュラム設計（ゼロから作成）', price:80000 },
+                { id:'fs_002_c', label:'テーマ・業界に合わせたカスタマイズ', price:40000 },
+                { id:'fs_002_d', label:'スライド資料作成（〜30枚）', price:40000 },
+                { id:'fs_002_e', label:'配布用テキスト・ハンドアウト作成', price:25000 }
+            ]},
+            { id:'fs_003', title:'ワークショップ・グループワーク', items:[
+                { id:'fs_003_a', label:'ワークシート・演習課題の設計・作成', price:30000 },
+                { id:'fs_003_b', label:'グループディスカッション設計・ファシリテート', price:30000 },
+                { id:'fs_003_c', label:'ロールプレイング・シナリオ作成', price:25000 },
+                { id:'fs_003_d', label:'参加者へのフィードバック・講評', price:20000 }
+            ]},
+            { id:'fs_004', title:'参加人数・フォローアップ', items:[
+                { id:'fs_004_a', label:'参加人数：〜20名（基本）', price:0 },
+                { id:'fs_004_b', label:'参加人数追加（20名超・10名単位）', price:10000 },
+                { id:'fs_004_c', label:'終了後Q&Aセッション（30分）', price:20000 },
+                { id:'fs_004_d', label:'受講後アンケート集計・レポート提出', price:15000 },
+                { id:'fs_004_e', label:'フォローアップセッション（オンライン・1時間）', price:30000 }
+            ]},
+            { id:'fs_005', title:'開催形式・オプション', items:[
+                { id:'fs_005_a', label:'オンライン開催（Zoom等）', price:0 },
+                { id:'fs_005_b', label:'対面開催（会場への交通費・実費）', price:15000 },
+                { id:'fs_005_c', label:'収録・アーカイブ配信用の録画対応', price:20000 },
+                { id:'fs_005_d', label:'修了証・認定証の発行（デザイン含む）', price:10000 }
+            ]}
+        ]
+    },
+    {
+        id: 'sns-estimate', category: 'marketing',
+        type: 'flex', name: 'SNS運用・コンテンツ制作',
+        description: 'SNSアカウント運用・投稿コンテンツ制作・広告運用向けテンプレートです。初期設定からレポーティングまでカバーします。',
+        freeSteps: [
+            { id:'fs_001', title:'アカウント初期設定・整備', items:[
+                { id:'fs_001_a', label:'アカウント開設・プロフィール設定', price:20000 },
+                { id:'fs_001_b', label:'世界観・運用方針のヒアリング・設計', price:30000 },
+                { id:'fs_001_c', label:'プロフィール画像・ヘッダーデザイン', price:20000 },
+                { id:'fs_001_d', label:'ハイライト・固定投稿の整備', price:15000 }
+            ]},
+            { id:'fs_002', title:'投稿コンテンツ制作', items:[
+                { id:'fs_002_a', label:'投稿画像デザイン（月4枚）', price:20000 },
+                { id:'fs_002_b', label:'投稿画像デザイン（月8枚）', price:36000 },
+                { id:'fs_002_c', label:'投稿画像デザイン（月12枚）', price:50000 },
+                { id:'fs_002_d', label:'投稿キャプション・文章作成（月4回）', price:20000 },
+                { id:'fs_002_e', label:'リール・ショート動画編集（月2本）', price:40000 },
+                { id:'fs_002_f', label:'ストーリーズ制作（月8枚）', price:24000 }
+            ]},
+            { id:'fs_003', title:'運用管理・投稿代行', items:[
+                { id:'fs_003_a', label:'投稿スケジュール管理・予約投稿', price:15000 },
+                { id:'fs_003_b', label:'コメント・DM返信対応（月次）', price:20000 },
+                { id:'fs_003_c', label:'ハッシュタグ選定・最適化', price:10000 },
+                { id:'fs_003_d', label:'競合・トレンド調査（月次）', price:15000 }
+            ]},
+            { id:'fs_004', title:'SNS広告運用', items:[
+                { id:'fs_004_a', label:'広告アカウント設定・初期構築', price:30000 },
+                { id:'fs_004_b', label:'広告クリエイティブ制作（3パターン）', price:30000 },
+                { id:'fs_004_c', label:'広告運用・最適化（月次管理）', price:50000 },
+                { id:'fs_004_d', label:'リターゲティング設定', price:20000 }
+            ]},
+            { id:'fs_005', title:'分析・レポーティング', items:[
+                { id:'fs_005_a', label:'月次レポート作成・提出', price:15000 },
+                { id:'fs_005_b', label:'改善提案レポート（四半期）', price:30000 },
+                { id:'fs_005_c', label:'競合アカウント分析レポート', price:25000 }
+            ]}
+        ]
+    },
+    {
+        id: 'cleaning-estimate', category: 'lifestyle',
+        type: 'flex', name: '家事代行・ハウスクリーニング',
+        description: '間取り・エアコン・水回りなどの条件から最低料金を可視化し、訪問見積もり前の目安を伝えるテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'基本清掃（間取り別）', items:[
+                { id:'fs_001_a', label:'1K・1R（〜25㎡）', price:15000 },
+                { id:'fs_001_b', label:'1LDK（〜40㎡）', price:20000 },
+                { id:'fs_001_c', label:'2LDK（〜60㎡）', price:28000 },
+                { id:'fs_001_d', label:'3LDK（〜80㎡）', price:35000 },
+                { id:'fs_001_e', label:'4LDK以上（〜100㎡）', price:45000 }
+            ]},
+            { id:'fs_002', title:'水回りオプション', items:[
+                { id:'fs_002_a', label:'浴室クリーニング', price:12000 },
+                { id:'fs_002_b', label:'キッチン（コンロ・換気扇含む）クリーニング', price:15000 },
+                { id:'fs_002_c', label:'トイレクリーニング', price:8000 },
+                { id:'fs_002_d', label:'洗面台クリーニング', price:5000 },
+                { id:'fs_002_e', label:'水回り4点セット（浴室・キッチン・トイレ・洗面）', price:35000 }
+            ]},
+            { id:'fs_003', title:'エアコン・特殊清掃', items:[
+                { id:'fs_003_a', label:'エアコンクリーニング（1台・壁掛け標準型）', price:12000 },
+                { id:'fs_003_b', label:'エアコンクリーニング（1台・お掃除機能付き）', price:18000 },
+                { id:'fs_003_c', label:'エアコン追加（2台目以降・1台）', price:10000 },
+                { id:'fs_003_d', label:'窓ガラス・サッシ清掃（〜10枚）', price:15000 },
+                { id:'fs_003_e', label:'床ワックスがけ（1室）', price:10000 }
+            ]},
+            { id:'fs_004', title:'家事代行', items:[
+                { id:'fs_004_a', label:'家事代行（2時間）', price:6000 },
+                { id:'fs_004_b', label:'家事代行（3時間）', price:9000 },
+                { id:'fs_004_c', label:'家事代行（定期プラン・週1回）', price:20000 },
+                { id:'fs_004_d', label:'買い物代行・食材調達', price:3000 },
+                { id:'fs_004_e', label:'料理作り置き（2時間）', price:8000 }
+            ]},
+            { id:'fs_005', title:'条件・その他オプション', items:[
+                { id:'fs_005_a', label:'定期ご利用割引（月2回以上）', price:-3000 },
+                { id:'fs_005_b', label:'駐車場なし（近隣パーキング実費）', price:1000 },
+                { id:'fs_005_c', label:'引っ越し前後の空室クリーニング', price:10000 },
+                { id:'fs_005_d', label:'特急・当日対応（スポット）', price:5000 }
+            ]}
+        ]
+    },
+    {
+        id: 'interior-estimate', category: 'lifestyle',
+        type: 'flex', name: 'インテリアデザイン・家具コーディネート',
+        description: '対象面積・部屋数・パース作成・家具選定など、インテリアコーディネートの費用をシミュレーションできるテンプレートです。',
+        freeSteps: [
+            { id:'fs_001', title:'現地調査・ヒアリング', items:[
+                { id:'fs_001_a', label:'ヒアリングシート・オンライン打ち合わせ（初回）', price:15000 },
+                { id:'fs_001_b', label:'現地調査・採寸（訪問1回）', price:30000 },
+                { id:'fs_001_c', label:'現地調査・採寸（追加訪問）', price:20000 },
+                { id:'fs_001_d', label:'ライフスタイルヒアリング・要望整理レポート', price:15000 }
+            ]},
+            { id:'fs_002', title:'デザイン・プラン作成', items:[
+                { id:'fs_002_a', label:'平面図・レイアウトプラン作成（1部屋）', price:30000 },
+                { id:'fs_002_b', label:'平面図・レイアウトプラン作成（2〜3部屋）', price:50000 },
+                { id:'fs_002_c', label:'3Dパース・イメージ画像（1カット）', price:30000 },
+                { id:'fs_002_d', label:'3Dパース・イメージ画像（追加1カット）', price:20000 },
+                { id:'fs_002_e', label:'カラースキーム・素材ボード作成', price:20000 }
+            ]},
+            { id:'fs_003', title:'家具・インテリアコーディネート', items:[
+                { id:'fs_003_a', label:'家具選定・ご提案（1部屋）', price:30000 },
+                { id:'fs_003_b', label:'家具選定・ご提案（2〜3部屋）', price:50000 },
+                { id:'fs_003_c', label:'ファブリック（カーテン・ラグ）コーディネート', price:20000 },
+                { id:'fs_003_d', label:'照明・小物・グリーン選定', price:15000 }
+            ]},
+            { id:'fs_004', title:'購入・施工サポート', items:[
+                { id:'fs_004_a', label:'家具購入代行・発注サポート', price:30000 },
+                { id:'fs_004_b', label:'搬入・スタイリング立ち会い（半日）', price:30000 },
+                { id:'fs_004_c', label:'施工・リフォーム業者との打ち合わせ代行', price:40000 },
+                { id:'fs_004_d', label:'完成後スタイリング・撮影サポート', price:25000 }
+            ]},
+            { id:'fs_005', title:'対象エリア・オプション', items:[
+                { id:'fs_005_a', label:'対象面積の追加（〜20㎡単位）', price:20000 },
+                { id:'fs_005_b', label:'修正・プラン変更対応（追加2回）', price:15000 },
+                { id:'fs_005_c', label:'出張費（交通費実費）', price:10000 },
+                { id:'fs_005_d', label:'完成レポート・コーディネートブック作成', price:20000 }
+            ]}
+        ]
+    },
+];
+
+// 読み込み済みテンプレート（fetch成功時は外部ファイル優先、失敗時はビルトイン）
+let TEMPLATES = [...BUILTIN_TEMPLATES];
+
+async function loadTemplatesFromFolder() {
+    if (location.protocol === 'file:') return;
+    try {
+        const indexRes = await fetch('./templates/_index.json');
+        if (!indexRes.ok) throw new Error('index not found');
+        const ids = await indexRes.json();
+        const results = await Promise.allSettled(
+            ids.map(id => fetch(`./templates/${id}.json`).then(r => {
+                if (!r.ok) throw new Error(`${id}.json not found`);
+                return r.json();
+            }))
+        );
+        const fetched = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+        if (fetched.length > 0) {
+            const builtinById = new Map(BUILTIN_TEMPLATES.map(t => [t.id, t]));
+            fetched.forEach(t => builtinById.set(t.id, t));
+            const fetchedIds = new Set(fetched.map(t => t.id));
+            TEMPLATES = [
+                ...fetched,
+                ...BUILTIN_TEMPLATES.filter(t => !fetchedIds.has(t.id)),
+            ];
+        }
+    } catch (e) {
+        console.warn('templates/ フォルダの読み込みをスキップ:', e.message);
+    }
+    if (document.getElementById('tplModal').classList.contains('open')) {
+        renderTplTabs();
+        renderTplGrid();
+    }
+}
+
+let activeTplCategory = 'all';
+
+function openTplModal() {
+    renderTplTabs();
+    renderTplGrid();
+    document.getElementById('tplModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeTplModal() {
+    document.getElementById('tplModal').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+function handleTplOverlayClick(e) {
+    if (e.target === document.getElementById('tplModal')) closeTplModal();
+}
+
+function renderTplTabs() {
+    const tabsEl = document.getElementById('tplModalTabs');
+    tabsEl.innerHTML = '';
+    TPL_CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'tpl-tab' + (cat.id === activeTplCategory ? ' active' : '');
+        btn.textContent = cat.label;
+        btn.addEventListener('click', () => {
+            activeTplCategory = cat.id;
+            renderTplGrid();
+            tabsEl.querySelectorAll('.tpl-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+        tabsEl.appendChild(btn);
+    });
+}
+
+function renderTplGrid() {
+    const grid = document.getElementById('tplModalGrid');
+    const list = activeTplCategory === 'all'
+        ? TEMPLATES
+        : TEMPLATES.filter(t => t.category === activeTplCategory);
+    if (list.length === 0) {
+        grid.innerHTML = '<div style="padding:40px;text-align:center;color:#aaa;font-size:13px">このカテゴリにはテンプレートがありません</div>';
+        return;
+    }
+    const catLabel = id => (TPL_CATEGORIES.find(c => c.id === id) || {}).label || id;
+    grid.innerHTML = '';
+    list.forEach(tmpl => {
+        const card = document.createElement('button');
+        card.className = 'tpl-card';
+        card.innerHTML = `<div class="tpl-card__badge">${catLabel(tmpl.category || 'web')}</div><div class="tpl-card__name">${tmpl.name}</div><div class="tpl-card__desc">${tmpl.description || ''}</div>`;
+        card.addEventListener('click', () => {
+            const modeLabel = tmpl.type === 'web' ? 'Web制作版' : '汎用版（フリーStep）';
+            if (!confirm(
+                `テンプレートを読み込みます。\n\n` +
+                `テンプレート名：${tmpl.name}\n` +
+                `種類：${modeLabel}\n\n` +
+                `現在のStep設定（項目・金額）が上書きされます。\n` +
+                `会社情報・カラーは変更されません。\n\n` +
+                `よろしいですか？`
+            )) return;
+            applyTemplate(tmpl);
+            saveAdminState();
+            buildS1(); buildS2(); buildS3(); buildS4();
+            updateTemplateTypeUI();
+            closeTplModal();
+            toast(`テンプレート「${tmpl.name}」を読み込みました。`);
+        });
+        grid.appendChild(card);
+    });
+}
+
+document.getElementById('btnProjLoad').addEventListener('click', () => {
+    openTplModal();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   その他ボタン
+═══════════════════════════════════════════════════════════ */
+document.getElementById('btnAdminReset').addEventListener('click', () => {
+    if (!confirm('ブラウザに保存した管理画面データを削除し、settings.js の初期値に戻しますか？')) return;
+    localStorage.removeItem(ADMIN_STORAGE_KEY);
+    location.reload();
+});
+
+/* ツールを確認 */
+document.getElementById('btnPreview').addEventListener('click', () => {
+    collectForms();
+    const s = cfg.settings;
+    const PREVIEW_KEY = (s.storageKey || 'estimate_v1') + '_previewColors';
+    try {
+        localStorage.setItem(PREVIEW_KEY, JSON.stringify({
+            colorPrimary:       s.colorPrimary,
+            colorSecondary:     s.colorSecondary,
+            colorBg:            s.colorBg,
+            colorAccentBg:      s.colorAccentBg,
+            colorAccentBorder:  s.colorAccentBorder,
+            colorWarningBg:     s.colorWarningBg,
+            colorWarningText:   s.colorWarningText,
+            colorWarningBorder: s.colorWarningBorder,
+            colorPanelHeadBg:   s.colorPanelHeadBg,
+            colorPanelHeadText: s.colorPanelHeadText,
+            colorCardSubText:   s.colorCardSubText,
+            _templateType:      s.templateType,
+            _freeSteps:         cfg.freeSteps,
+            _contactUrl:        s.contactUrl,
+            _step1:             cfg.step1,
+            _step2:             cfg.step2,
+            _step3:             cfg.step3,
+            _step4var:          cfg.step4var,
+            _step4fix:          cfg.step4fix,
+            _s2TopLp:           cfg.s2TopLp,
+            _s2TopStd:          cfg.s2TopStd,
+            _lpSecPrice:        cfg.lpSecPrice,
+            _companyName:       s.companyName,
+            _personName:        s.personName,
+            _email:             s.email,
+            _url:               s.url,
+            _department:        s.department,
+            _postalCode:        s.postalCode,
+            _address:           s.address,
+            _tel:               s.tel,
+            _fax:               s.fax,
+            _logoBase64:        cfg.logoBase64,
+            _toolTitle:         s.toolTitle,
+            _toolSubtitle:      s.toolSubtitle,
+            _pdfTitle:          s.pdfTitle,
+            _pdfNote:           s.pdfNote,
+            _disclaimer:        s.disclaimer,
+            _sns:               cfg.sns,
+            _directionFeeType:  s.directionFeeType,
+            _directionFeeValue: s.directionFeeValue,
+            _taxRate:           s.taxRate,
+        }));
+    } catch(_) {}
+    window.open('./index.html', '_blank');
+});
+
+/* ═══════════════════════════════════════════════════════════
+   フリーStep エディター
+   flex: Step 1, 2, 3...（offset=0）
+   web:  Step 5, 6, 7...（offset=4）
+═══════════════════════════════════════════════════════════ */
+function buildFreeStepEditor() {
+    const c  = document.getElementById('freeStepEditor');
+    const em = document.getElementById('freeStepEmpty');
+    c.querySelectorAll('.free-step-block').forEach(el => el.remove());
+
+    em.style.display = cfg.freeSteps.length === 0 ? 'flex' : 'none';
+
+    const isWeb  = cfg.settings.templateType === 'web';
+    const offset = isWeb ? 4 : 0;
+
+    cfg.freeSteps.forEach((fs, fsIdx) => {
+        const stepNum = offset + fsIdx + 1;
+        const block = document.createElement('div');
+        block.className = 'free-step-block';
+
+        const head = document.createElement('div');
+        head.className = 'free-step-block__head';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = 'free-step-num';
+        numBadge.textContent = `Step ${stepNum}`;
+
+        const titleInp = document.createElement('input');
+        titleInp.type = 'text'; titleInp.className = 'free-step-title-inp';
+        titleInp.placeholder = 'ステップ名（例：保守・運用プラン）';
+        titleInp.value = fs.title || '';
+        titleInp.addEventListener('input', () => { cfg.freeSteps[fsIdx].title = titleInp.value; saveAdminState(); });
+
+        const delStepBtn = document.createElement('button');
+        delStepBtn.className = 'btn-del-step'; delStepBtn.textContent = 'Step削除';
+        delStepBtn.addEventListener('click', () => {
+            if (!confirm(`「${fs.title || 'Step ' + stepNum}」を削除しますか？`)) return;
+            cfg.freeSteps.splice(fsIdx, 1);
+            buildFreeStepEditor();
+            saveAdminState();
+        });
+
+        head.append(numBadge, titleInp, delStepBtn);
+        block.appendChild(head);
+
+        const body = document.createElement('div');
+        body.className = 'free-step-block__body';
+
+        const itemsContainer = document.createElement('div');
+        itemsContainer.id = `fsItems_${fs.id}`;
+        body.appendChild(itemsContainer);
+
+        const renderItems = () => {
+            itemsContainer.innerHTML = '';
+            fs.items.forEach((it, itIdx) => {
+                const row = document.createElement('div');
+                row.className = 'item-row';
+                const nameIn = mkInput(it.label, '項目名', () => { fs.items[itIdx].label = nameIn.value; });
+                const subIn  = mkInput(it.sub, 'サブテキスト（任意）', () => { fs.items[itIdx].sub = subIn.value; });
+                const { wrap: pw, inp: priceInp } = mkPriceInput(it.price, () => {
+                    fs.items[itIdx].price = parseInt(priceInp.value) || 0;
+                });
+                row.append(nameIn, subIn, pw, mkDelBtn(() => { fs.items.splice(itIdx, 1); renderItems(); saveAdminState(); }));
+                makeDraggable(row, itIdx, fs.items, renderItems);
+                itemsContainer.appendChild(row);
+            });
+        };
+        renderItems();
+
+        const addItemBtn = document.createElement('button');
+        addItemBtn.className = 'btn-add';
+        addItemBtn.style.cssText = 'margin-top:8px;';
+        addItemBtn.textContent = '＋ 項目追加';
+        addItemBtn.addEventListener('click', () => {
+            fs.items.push({ id: `${fs.id}_${Date.now()}`, label: '', price: 0, sub: '' });
+            renderItems();
+        saveAdminState();
+        });
+        body.appendChild(addItemBtn);
+
+        block.appendChild(body);
+        c.appendChild(block);
+    });
+}
+
+document.getElementById('btnAddFreeStep').addEventListener('click', () => {
+    const id = `fs_${Date.now()}`;
+    cfg.freeSteps.push({ id, title: '', items: [] });
+    buildFreeStepEditor();
+    saveAdminState();
+    toast('フリーStepを追加しました。');
+});
+
+/* ═══════════════════════════════════════════════════════════
+   初期化
+═══════════════════════════════════════════════════════════ */
+(function init() {
+    loadAdminState();
+    updateTemplateBadge();
+    loadTemplatesFromFolder();
+    UserSettingsDB.open();
+    loadUsersFromServer();
+    buildColorGrid();
+    Object.keys(ADMIN_COLOR_MAP).forEach(key => {
+        const val = cfg.settings[key];
+        if (val) applyAdminColor(key, val);
+    });
+    loadForms();
+    buildS1();
+    buildS2();
+    buildS3();
+    buildS4();
+    updateTemplateTypeUI(); // これが buildFreeStepEditor() も呼ぶ
+
+    document.getElementById('f-directionFeeType').addEventListener('change', () => {
+        collectForms();
+        updateDirectionFeeUI();
+    });
+
+    const formIds = ['f-companyName','f-personName','f-email','f-url','f-contactUrl',
+                     'f-department','f-postalCode','f-address','f-tel','f-fax',
+                     'f-toolTitle','f-toolSubtitle','f-pdfTitle','f-pdfNote','f-disclaimer',
+                     'f-s2TopLp','f-s2TopStd','f-lpSec','f-directionFeeValue','f-taxRate'];
+    formIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => {
+            collectForms();
+            if (id === 'f-s2TopLp' || id === 'f-s2TopStd') {
+                document.querySelectorAll('[data-top-price-info]').forEach(span => {
+                    span.textContent = `LP ¥${cfg.s2TopLp.toLocaleString('ja-JP')} / 通常 ¥${cfg.s2TopStd.toLocaleString('ja-JP')}`;
+                });
+            }
+        });
+    });
+})();
+
+</script>
+
+</body>
+</html>
